@@ -1,8 +1,9 @@
 import pytest
+from lxml import etree
 from marc_bibframe import DEFAULT_BASE_URI
 from pymarc import Field, Record, Subfield
 from pymarc.field import Indicators
-from rdflib import RDF, Graph, URIRef
+from rdflib import RDF, RDFS, Graph, Literal, Namespace, URIRef
 
 from bluecore_api.app.routes import convert
 
@@ -295,6 +296,7 @@ async def test_marc2bibframe_rewrites_the_dlc_assigner_to_cbc(client):
         ("application/rdf+xml", "application/rdf+xml", "xml"),
         ("text/turtle", "text/turtle", "turtle"),
         ("application/n-triples", "application/n-triples", "nt"),
+        ("application/cbd+xml", "application/cbd+xml", "xml"),
     ],
 )
 @pytest.mark.asyncio
@@ -334,6 +336,72 @@ async def test_marc2bibframe_defaults_to_jsonld(client, accept):
     assert resp.status_code == 200
     assert "ld+json" in resp.headers["content-type"]
     assert isinstance(resp.json(), list)
+
+
+BF = Namespace("http://id.loc.gov/ontologies/bibframe/")
+# lxml names elements and attributes as "{namespace}name"
+INSTANCE_TAG = f"{{{BF}}}Instance"
+WORK_TAG = f"{{{BF}}}Work"
+RDF_ABOUT = f"{{{RDF}}}about"
+
+
+@pytest.mark.asyncio
+async def test_marc2bibframe_cbd_xml_is_what_marva_opens(client):
+    """Only the Instance and Work at the top, in that order, the rest nested."""
+    resp = client.post(
+        "/marc2bibframe",
+        headers={
+            "X-User": "cataloger",
+            "Content-Type": "application/xml",
+            "Accept": "application/cbd+xml",
+        },
+        content=MARCXML,
+    )
+    assert resp.status_code == 200
+    root = etree.fromstring(resp.content)
+    assert [child.tag for child in root] == [INSTANCE_TAG, WORK_TAG]
+    instance, work = root
+    assert instance.get(RDF_ABOUT).endswith("#Instance")
+    assert work.get(RDF_ABOUT).endswith("#Work")
+    # related resources are nested, not left at the top
+    assert work.find(f"{{{BF}}}title/{{{BF}}}Title") is not None
+
+
+def test_cbd_xml_names_the_work_bf_work_whatever_its_first_type():
+    """The XML writer uses the first rdf:type, and MARC Works have several."""
+    work = URIRef("http://example.org/1#Work")
+    instance = URIRef("http://example.org/1#Instance")
+    graph = Graph()
+    graph.add((work, RDF.type, BF.Text))  # stored first
+    graph.add((work, RDF.type, BF.Work))
+    graph.add((instance, RDF.type, BF.Instance))
+    graph.add((instance, BF.instanceOf, work))
+
+    root = etree.fromstring(convert._cbd_xml(graph).encode())
+
+    assert [child.tag for child in root] == [INSTANCE_TAG, WORK_TAG]
+    assert (work, RDF.type, BF.Text) in graph  # other types kept
+
+
+def test_cbd_xml_gives_lc_genres_a_marc_key():
+    """Marva's MARC preview needs a marcKey, or it looks the genre up online."""
+    instance = URIRef("http://example.org/1#Instance")
+    fiction = URIRef("http://id.loc.gov/authorities/genreForms/gf2014026339")
+    keyed = URIRef("http://id.loc.gov/authorities/genreForms/gf2014026049")
+    graph = Graph()
+    graph.add((instance, RDF.type, BF.Instance))
+    for genre, label in ((fiction, "Fiction"), (keyed, "Biographies")):
+        graph.add((instance, BF.genreForm, genre))
+        graph.add((genre, RDF.type, BF.GenreForm))
+        graph.add((genre, RDFS.label, Literal(label)))
+    graph.add((keyed, convert.BFLC.marcKey, Literal("155  $aBiographies")))
+
+    convert._cbd_xml(graph)
+
+    assert graph.value(fiction, convert.BFLC.marcKey) == Literal("155  $aFiction")
+    assert list(graph.objects(keyed, convert.BFLC.marcKey)) == [
+        Literal("155  $aBiographies")
+    ]  # an existing key is left alone
 
 
 @pytest.mark.asyncio
