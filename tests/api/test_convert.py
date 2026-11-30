@@ -361,8 +361,8 @@ async def test_marc2bibframe_cbd_xml_is_what_marva_opens(client):
     root = etree.fromstring(resp.content)
     assert [child.tag for child in root] == [INSTANCE_TAG, WORK_TAG]
     instance, work = root
-    assert instance.get(RDF_ABOUT).endswith("#Instance")
-    assert work.get(RDF_ABOUT).endswith("#Work")
+    assert str(instance.get(RDF_ABOUT)).endswith("#Instance")
+    assert str(work.get(RDF_ABOUT)).endswith("#Work")
     # related resources are nested, not left at the top
     assert work.find(f"{{{BF}}}title/{{{BF}}}Title") is not None
 

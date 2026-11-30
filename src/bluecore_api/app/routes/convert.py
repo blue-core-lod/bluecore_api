@@ -304,7 +304,7 @@ def _cbd_xml(graph: Graph) -> str:
     """
     primary_uris = []
     for main_type in (BF_NAMESPACE.Instance, BF_NAMESPACE.Work):
-        for subject in sorted(graph.subjects(RDF.type, main_type)):
+        for subject in sorted(graph.subjects(RDF.type, main_type), key=str):
             other_types = [
                 t for t in graph.objects(subject, RDF.type) if t != main_type
             ]
