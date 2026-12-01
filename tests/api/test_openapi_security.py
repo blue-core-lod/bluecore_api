@@ -188,13 +188,14 @@ def test_auth_responses_do_not_clobber_route_defined_responses(openapi_schema):
     assert "application/xml" in responses["200"]["content"]
     assert {"401", "403"} <= set(responses)
 
-    # /marc2bibframe declares four, one per serialization it negotiates.
+    # /marc2bibframe declares five, one per serialization it negotiates.
     bibframe = openapi_schema["paths"]["/marc2bibframe"]["post"]["responses"]
     assert set(bibframe["200"]["content"]) == {
         "application/ld+json",
         "application/rdf+xml",
         "text/turtle",
         "application/n-triples",
+        "application/cbd+xml",
     }
     assert {"401", "403"} <= set(bibframe)
 

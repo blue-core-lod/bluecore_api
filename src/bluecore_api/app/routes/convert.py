@@ -29,9 +29,10 @@ from marc_bibframe import (
     marcxml_to_graph,
 )
 from pymarc.exceptions import PymarcException
-from rdflib import Graph
+from rdflib import RDF, RDFS, Graph, Literal, Namespace
 
 from bluecore_api.app.utils.examples import MARCXML_EXAMPLE
+from bluecore_api.app.utils.serialize.cbd import BF_NAMESPACE, generate_cbd_xml
 from bluecore_api.app.utils.serializer import accept_media_types
 from bluecore_api.constants import MAX_CONVERT_BYTES, READ_ONLY_ROLES, KeycloakRole
 from bluecore_api.middleware.bluecore_check_permissions import (
@@ -55,7 +56,16 @@ BIBFRAME_SERIALIZATIONS = {
     "application/rdf+xml": "xml",
     "text/turtle": "turtle",
     "application/n-triples": "nt",
+    # Not an rdflib format: _serialize() writes it with generate_cbd_xml.
+    "application/cbd+xml": "cbd-xml",
 }
+
+#: What Marva opens: RDF/XML with the Instance and Work on top and their related
+#: resources nested inside, the layout GET /instances/{id} gives for this Accept.
+CBD_XML_MEDIA_TYPE = "application/cbd+xml"
+
+BFLC = Namespace("http://id.loc.gov/ontologies/bflc/")
+LC_GENRE_FORMS = "http://id.loc.gov/authorities/genreForms/"
 
 #: Media types that resolve to the default serialization rather than naming one:
 #: the catch-all wildcards, and application/json, which
@@ -284,6 +294,39 @@ def _marcxml_to_bibframe_graph(marcxml_bytes: bytes, source_base_uri: str) -> Gr
     return graph
 
 
+def _cbd_xml(graph: Graph) -> str:
+    """Serialize as CBD XML, the layout Marva opens.
+
+    The XML writer names each element after the resource's first rdf:type, and
+    a converted Work is often also a bf:Text, bf:Monograph and so on. So
+    bf:Instance and bf:Work are made the first type, as cbd.py does for saved
+    records, or the Work could come out as <bf:Text> and be lost.
+    """
+    primary_uris = []
+    for main_type in (BF_NAMESPACE.Instance, BF_NAMESPACE.Work):
+        for subject in sorted(graph.subjects(RDF.type, main_type), key=str):
+            other_types = [
+                t for t in graph.objects(subject, RDF.type) if t != main_type
+            ]
+            graph.remove((subject, RDF.type, None))
+            for rdf_type in (main_type, *other_types):
+                graph.add((subject, RDF.type, rdf_type))
+            primary_uris.append(str(subject))
+    # Genres coded in the 008 (e.g. "Fiction") come with a label but no
+    # bflc:marcKey, so Marva's MARC preview tries to fetch them from LC over
+    # the network, which its converter blocks. Give them the key it reads.
+    for genre in graph.subjects(RDF.type, BF_NAMESPACE.GenreForm):
+        label = graph.value(genre, RDFS.label)
+        if (
+            str(genre).startswith(LC_GENRE_FORMS)
+            and label
+            and graph.value(genre, BFLC.marcKey) is None
+        ):
+            graph.add((genre, BFLC.marcKey, Literal(f"155  $a{label}")))
+    root = generate_cbd_xml(graph, primary_uris)
+    return etree.tostring(root, encoding="utf-8").decode("utf-8")
+
+
 def _detail_response(description: str, example: str) -> dict[str, object]:
     """Document an HTTPException body: {"detail": "..."} as application/json.
 
@@ -387,6 +430,7 @@ MARC2BIBFRAME_RESPONSES: dict[int | str, dict[str, object]] = {
             "application/rdf+xml": {"schema": {"type": "string"}},
             "text/turtle": {"schema": {"type": "string"}},
             "application/n-triples": {"schema": {"type": "string"}},
+            "application/cbd+xml": {"schema": {"type": "string"}},
         },
     },
     406: _detail_response(
@@ -536,7 +580,9 @@ async def marc2bibframe(
     ``source_base_uri`` applies to both request shapes.
 
     The response serialization is chosen by the ``Accept`` header: JSON-LD (the
-    default), RDF/XML, turtle, or N-Triples.
+    default), RDF/XML, turtle, N-Triples, or ``application/cbd+xml`` (RDF/XML
+    with the Instance and Work on top and their related resources nested, which
+    is what Marva opens).
     """
     media_type = _negotiate(request.headers.get("accept", ""))
     base_uri = _base_uri(source_base_uri)
@@ -586,5 +632,8 @@ async def marc2bibframe(
     except etree.XSLTApplyError as exc:
         raise HTTPException(status_code=422, detail=f"Transformation failed: {exc}")
 
-    serialized = graph.serialize(format=BIBFRAME_SERIALIZATIONS[media_type])
+    if media_type == CBD_XML_MEDIA_TYPE:
+        serialized = _cbd_xml(graph)
+    else:
+        serialized = graph.serialize(format=BIBFRAME_SERIALIZATIONS[media_type])
     return Response(content=serialized, media_type=media_type)
