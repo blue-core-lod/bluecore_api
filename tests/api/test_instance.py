@@ -63,6 +63,16 @@ def add_test_expanded_instance(db_session):
     db_session.commit()
 
 
+@pytest.mark.parametrize("instance_uuid", ["12345", "12345.jsonld"])
+def test_get_instance_invalid_uuid(client, instance_uuid):
+    response = client.get(f"/instances/{instance_uuid}")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": f"Instance UUID {instance_uuid} is not a valid UUID"
+    }
+
+
 def test_get_instance_sinopia_json(client, db_session):
     add_test_instance(db_session)
 
