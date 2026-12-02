@@ -15,6 +15,14 @@ from bluecore_models.utils.graph import BF, CONTEXT, init_graph, load_jsonld
 from bluecore_models.utils.graph import CONTEXT_URL as BIBFRAME_CONTEXT_URL
 
 
+@pytest.mark.parametrize("hub_uuid", ["12345", "12345.jsonld"])
+def test_get_hub_invalid_uuid(client, hub_uuid):
+    response = client.get(f"/hubs/{hub_uuid}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": f"Hub UUID {hub_uuid} not a valid UUID"}
+
+
 def test_get_hub(client, db_session):
     test_hub_uuid = "62a26d82-4e65-c696-afed-b12d215a35b1"
     test_hub_uri = f"http://id.loc.gov/resources/hubs/{test_hub_uuid}"

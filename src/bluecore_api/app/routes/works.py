@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from bluecore_api.app.utils.create import load_new_resource, save_new_resource
 from bluecore_api.app.utils.deserializer import deserialize, request_body_openapi
 from bluecore_api.app.utils.examples import WORK_EXAMPLE
+from bluecore_api.app.utils.id import is_uuid
 from bluecore_api.app.utils.jsonld import with_context
 from bluecore_api.app.utils.serialize.response_generator import as_html
 from bluecore_api.app.utils.serializer import serialize
@@ -43,6 +44,10 @@ def read_work(
     uuid, format = (
         Path(work_uuid).name.split(".", 1) if "." in work_uuid else (work_uuid, None)
     )
+    if not is_uuid(uuid):
+        raise HTTPException(
+            status_code=404, detail=f"Work UUID {work_uuid} is not a valid UUID"
+        )
 
     db_work = db.query(Work).filter(Work.uuid == uuid).first()
     if db_work is None:

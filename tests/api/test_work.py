@@ -65,6 +65,14 @@ def add_test_expanded_work(db_session):
     db_session.commit()
 
 
+@pytest.mark.parametrize("work_uuid", ["12345", "12345.jsonld"])
+def test_get_work_invalid_uuid(client, work_uuid):
+    response = client.get(f"/works/{work_uuid}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": f"Work UUID {work_uuid} is not a valid UUID"}
+
+
 def test_get_work_vnd_sinopia_json(client, db_session):
     # Note: since we are setting the JSON-LD data directly here on the Work model the
     # URI needs to match whats in the JSON-LD file or else the JSON-LD

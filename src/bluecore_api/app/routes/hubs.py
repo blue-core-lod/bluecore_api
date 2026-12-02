@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from bluecore_api.app.utils.create import load_new_resource, save_new_resource
 from bluecore_api.app.utils.deserializer import deserialize, request_body_openapi
 from bluecore_api.app.utils.examples import HUB_EXAMPLE
+from bluecore_api.app.utils.id import is_uuid
 from bluecore_api.app.utils.jsonld import with_context
 from bluecore_api.app.utils.serialize.response_generator import as_jsonld
 from bluecore_api.app.utils.serializer import serialize
@@ -42,6 +43,11 @@ def read_hub(
     uuid, format = (
         Path(hub_uuid).name.split(".", 1) if "." in hub_uuid else (hub_uuid, None)
     )
+    if not is_uuid(uuid):
+        raise HTTPException(
+            status_code=404, detail=f"Hub UUID {hub_uuid} not a valid UUID"
+        )
+
     db_hub = db.query(Hub).filter(Hub.uuid == uuid).first()
     if db_hub is None:
         raise HTTPException(status_code=404, detail=f"Hub {hub_uuid} not found")

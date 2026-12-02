@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from bluecore_api.app.utils.create import load_new_resource, save_new_resource
 from bluecore_api.app.utils.deserializer import deserialize, request_body_openapi
 from bluecore_api.app.utils.examples import INSTANCE_EXAMPLE
+from bluecore_api.app.utils.id import is_uuid
 from bluecore_api.app.utils.jsonld import load_jsonld_from_model, with_context
 from bluecore_api.app.utils.serialize.response_generator import as_html
 from bluecore_api.app.utils.serializer import (
@@ -52,10 +53,17 @@ def read_instance(
         if "." in instance_uuid
         else (instance_uuid, None)
     )
+    if not is_uuid(uuid):
+        raise HTTPException(
+            status_code=404, detail=f"Instance UUID {instance_uuid} is not a valid UUID"
+        )
+
     db_instance = db.query(Instance).filter(Instance.uuid == uuid).first()
 
     if db_instance is None:
-        raise HTTPException(status_code=404, detail="Instance not found")
+        raise HTTPException(
+            status_code=404, detail=f"Instance {instance_uuid} not found"
+        )
 
     resp: Response | None = serialize(db_instance, expand, format, request)
     if resp:
