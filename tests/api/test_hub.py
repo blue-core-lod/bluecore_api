@@ -20,7 +20,7 @@ def test_get_hub_invalid_uuid(client, hub_uuid):
     response = client.get(f"/hubs/{hub_uuid}")
 
     assert response.status_code == 404
-    assert response.json() == {"detail": f"Hub UUID {hub_uuid} not a valid UUID"}
+    assert response.json() == {"detail": f"Hub UUID {hub_uuid} is not a valid UUID"}
 
 
 def test_get_hub(client, db_session):

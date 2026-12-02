@@ -45,7 +45,7 @@ def read_hub(
     )
     if not is_uuid(uuid):
         raise HTTPException(
-            status_code=404, detail=f"Hub UUID {hub_uuid} not a valid UUID"
+            status_code=404, detail=f"Hub UUID {hub_uuid} is not a valid UUID"
         )
 
     db_hub = db.query(Hub).filter(Hub.uuid == uuid).first()
