@@ -9,16 +9,16 @@ from bluecore_models.models import (
     Version,
     Work,
 )
+from bluecore_models.namespaces import SINOPIA
 from bluecore_models.utils.graph import load_jsonld
 from fastapi import HTTPException
-from rdflib import RDF, Literal, Namespace, URIRef
+from rdflib import RDF, Literal, URIRef
 from sinopia_templates import BF, Prop, template
-from sqlalchemy import update
+from sqlalchemy import text, update
 
 from bluecore_api.app.utils import template_compat
+from bluecore_api.app.utils.profile_usage import referrers
 from bluecore_api.app.utils.profile_versions import resolve_version_uri
-
-SINOPIA = Namespace("http://sinopia.io/vocabulary/")
 
 
 def test_create_profile(client):
@@ -463,6 +463,55 @@ def test_delete_profile_whose_uri_another_extends(client, db_session):
     assert response.status_code == 204
 
 
+def test_delete_profile_used_by_a_hub(client, db_session):
+    profile = post_profile(client)
+    hub = add_record(db_session, Hub, "h1", profile["version_uri"])
+
+    response = client.delete(f"/profiles/{profile['uuid']}", headers=CATALOGER)
+
+    assert response.status_code == 409
+    assert hub in response.json()["detail"]
+
+
+def test_delete_profile_used_by_an_earlier_record_version(client, db_session):
+    """A record that has moved to another template can still be rolled back."""
+    profile = post_profile(client)
+    other = post_profile(client)
+    record = add_record(db_session, Work, "w1", profile["version_uri"])
+    work = db_session.query(Work).filter(Work.uri == record).one()
+    work.data = {**work.data, HAS_RESOURCE_TEMPLATE: [{"@id": other["version_uri"]}]}
+    db_session.commit()
+
+    response = client.delete(f"/profiles/{profile['uuid']}", headers=CATALOGER)
+
+    assert response.status_code == 409
+    assert record in response.json()["detail"]
+
+
+def test_referrers_use_the_template_ref_indexes(client, db_session):
+    """Finding a profile's records must not scan every record and version."""
+    created = post_profile(client)
+    profile = db_session.query(Profile).filter(Profile.uuid == created["uuid"]).one()
+    # render_postcompile expands the IN (...) of RECORD_TYPES, which SQLAlchemy
+    # otherwise only fills in at execution, while the URIs stay bound.
+    compiled = referrers(profile).compile(
+        dialect=db_session.get_bind().dialect,
+        compile_kwargs={"render_postcompile": True},
+    )
+
+    # The test tables are tiny, so a sequential scan is always cheapest; with it
+    # off, the plan shows whether the indexes can serve the query at all.
+    db_session.execute(text("SET LOCAL enable_seqscan = off"))
+    rows = db_session.connection().exec_driver_sql(
+        f"EXPLAIN {compiled}", compiled.params
+    )
+    plan = "\n".join(row[0] for row in rows)
+    db_session.rollback()
+
+    assert "index_resource_base_on_template_ref" in plan
+    assert "index_versions_on_template_ref" in plan
+
+
 def test_validate_unknown_profile(client):
     response = client.post(
         "/profiles/00000000-0000-0000-0000-000000009999/validate", headers=CATALOGER
@@ -851,13 +900,24 @@ def test_validate_resource_empty_uri(client):
     assert [e["loc"] for e in response.json()["detail"]] == [["body", "resource_uri"]]
 
 
-def test_validate_resource_not_a_record(client, db_session):
+def test_validate_resource_not_a_record(client):
+    """A profile is not made with a template, so there is nothing to check."""
+    profile = post_profile(client, json.dumps(template(WORK, NOTE)))
+    other = post_profile(client, json.dumps(template(WORK, NOTE)))
+
+    response = check_resource(client, profile, other["uri"])
+
+    assert response.status_code == 404
+
+
+def test_validate_resource_hub(client, db_session):
     profile = post_profile(client, json.dumps(template(WORK, NOTE)))
     hub = add_record(db_session, Hub, "h1", profile["version_uri"])
 
     response = check_resource(client, profile, hub)
 
-    assert response.status_code == 404
+    assert response.status_code == 200, response.text
+    assert response.json()["resource_version_uri"] == profile["version_uri"]
 
 
 def test_validate_resource_pinned_to_plain_profile_uri(client, db_session):
