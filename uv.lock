@@ -110,7 +110,7 @@ wheels = [
 
 [[package]]
 name = "bluecore-api"
-version = "0.38.7"
+version = "0.38.8"
 source = { editable = "." }
 dependencies = [
     { name = "bluecore-models" },
@@ -146,7 +146,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bluecore-models", specifier = ">=0.39.1" },
+    { name = "bluecore-models", specifier = ">=0.40.0" },
     { name = "fastapi", extras = ["standard"] },
     { name = "fastapi-keycloak-middleware", specifier = ">=2.0.0" },
     { name = "fastapi-mcp", specifier = ">=0.4.0" },
@@ -179,7 +179,7 @@ dev = [
 
 [[package]]
 name = "bluecore-models"
-version = "0.39.2"
+version = "0.40.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -190,9 +190,9 @@ dependencies = [
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "tenacity" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e4/9c/a3d6f8cacd54c765e48132c24ae63da3270d0f52614b52c3c53a74ce8220/bluecore_models-0.39.2.tar.gz", hash = "sha256:2bea4180c1c271e73296d5b7ce9c11441c2a07158aa52fcee00f33b28e0f3f67", size = 289084, upload-time = "2026-11-23T21:11:44.852Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/28/3a/3816d6295838c462a2a794cf437bbc18229b571aa50e570bd6efa4a0c64b/bluecore_models-0.40.0.tar.gz", hash = "sha256:a231dcf16eb2f3ef8e5eb108fa1c78758770ad18baad54cb12c22bd0762c5b7f", size = 292331, upload-time = "2026-12-02T18:24:12.823Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/60/d8e87e26d7379141e9b5507046f64ef28bc1aa557db4e0de98391cc92bef/bluecore_models-0.39.2-py3-none-any.whl", hash = "sha256:bc3dd94db0c104d08eaac7c7fe3a4abe25dda5f6633b58656193dd0b72181f7f", size = 96548, upload-time = "2026-11-23T21:11:43.783Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/f6/ed55e137b22639eb770fd0528507a3c4a9f224a5ff132ebea7646c53f209/bluecore_models-0.40.0-py3-none-any.whl", hash = "sha256:d6beeb00f37d0a7e33cf5a064affd4354176041084943689efb2eb16396934ea", size = 98640, upload-time = "2026-12-02T18:24:11.504Z" },
 ]
 
 [[package]]
