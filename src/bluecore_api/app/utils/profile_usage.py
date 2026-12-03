@@ -10,51 +10,93 @@ from collections.abc import Iterator
 from typing import Any
 
 from bluecore_models.models import Profile, ResourceBase, Version
-from sqlalchemy import Select, Text, func, or_, select
+from bluecore_models.models.resource import template_ref
+from sqlalchemy import (
+    ColumnElement,
+    CompoundSelect,
+    Select,
+    Text,
+    func,
+    or_,
+    select,
+    union,
+)
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
-HAS_RESOURCE_TEMPLATE = "http://sinopia.io/vocabulary/hasResourceTemplate"
+RECORD_TYPES = ("hubs", "works", "instances")
 
-RECORD_TYPES = ("works", "instances")
+# Built with bluecore_models' template_ref(), the expression its template_ref
+# indexes on resource_base and versions are built on. Postgres only uses an
+# expression index for a query that spells it identically, so never restate it.
+record_template = template_ref(ResourceBase.data)
 
-template_ref = ResourceBase.data[HAS_RESOURCE_TEMPLATE][0]["@id"].astext
+
+def _names(ref: Any, profile: Profile) -> ColumnElement[bool]:
+    """Whether a template pointer names this profile, plainly or by a version."""
+    return or_(
+        ref == profile.uri,
+        ref.startswith(f"{profile.uri}/version/", autoescape=True),
+    )
 
 
-def referenced_by(db: Session, profile: Profile, limit: int = 5) -> list[str]:
-    """URIs of resources whose data, now or in any version, mentions this profile.
+def _mentions(data: Any, profile: Profile) -> ColumnElement[bool]:
+    """Whether a profile's data mentions this profile anywhere, as text."""
+    text = sql_cast(data, Text)
+    return or_(
+        text.contains(f'"{profile.uri}"', autoescape=True),
+        text.contains(f'"{profile.uri}/version/', autoescape=True),
+    )
 
-    A text match, so it finds a record's hasResourceTemplate and another
-    profile's nested references alike, plain or versioned. Old versions count
-    because a record can be pinned to a parent template's version that nested
-    this profile, even after the parent moved on. It scans the tables, which is
-    fine for something as rare as deleting a profile.
 
-    TODO: profile_relations can answer the profile half of this once it links
-    versions of profiles. Today it records no link for a versioned nested
-    reference, and drops a link once the parent's current data stops making it.
+def referrers(profile: Profile) -> CompoundSelect:
+    """The URIs of everything that uses this profile, as one statement.
+
+    Records and profiles name a profile differently, so each is asked its own
+    way. A Hub, Work or Instance names its template in one place, which the
+    template_ref indexes serve for its current data and for every one of its
+    versions, so finding the records made with this profile is an index lookup.
+    Old record versions count: a record can be rolled back to one.
+
+    A profile can nest another anywhere in its data, so profiles are still
+    matched as text, but only profiles and their versions, which are few.
+    Their versions count because a record can be pinned to a parent template's
+    version that nested this profile, even after the parent moved on.
+
+    TODO: profile_relations can answer the profile half once it links versions
+    of profiles. Today it records no link for a versioned nested reference, and
+    drops a link once the parent's current data stops making it.
     """
-
-    def mentions(data):
-        text = sql_cast(data, Text)
-        return or_(
-            text.contains(f'"{profile.uri}"', autoescape=True),
-            text.contains(f'"{profile.uri}/version/', autoescape=True),
+    records = select(ResourceBase.uri).where(
+        ResourceBase.type.in_(RECORD_TYPES),
+        _names(record_template, profile),
+    )
+    record_history = (
+        select(ResourceBase.uri)
+        .join(Version, Version.resource_id == ResourceBase.id)
+        .where(
+            ResourceBase.type.in_(RECORD_TYPES),
+            _names(template_ref(Version.data), profile),
         )
-
+    )
     in_a_version = (
         select(Version.id)
         .where(Version.resource_id == ResourceBase.id)
-        .where(mentions(Version.data))
+        .where(_mentions(Version.data, profile))
         .exists()
     )
-    stmt = (
-        select(ResourceBase.uri)
-        .where(ResourceBase.id != profile.id)
-        .where(or_(mentions(ResourceBase.data), in_a_version))
-        .order_by(ResourceBase.id)
-        .limit(limit)
+    profiles = select(ResourceBase.uri).where(
+        ResourceBase.type == "profiles",
+        ResourceBase.id != profile.id,
+        or_(_mentions(ResourceBase.data, profile), in_a_version),
     )
+    return union(records, record_history, profiles)
+
+
+def referenced_by(db: Session, profile: Profile, limit: int = 5) -> list[str]:
+    """URIs of up to limit resources that use this profile; see referrers()."""
+    found = referrers(profile).subquery()
+    stmt = select(found.c.uri).order_by(found.c.uri).limit(limit)
     return [uri for uri in db.scalars(stmt) if uri is not None]
 
 
@@ -79,11 +121,11 @@ def _with_ancestors(profile: Profile) -> list[Profile]:
 def _records(templates: list[Profile]) -> Select:
     names = []
     for template in templates:
-        names.append(template_ref == template.uri)
+        names.append(record_template == template.uri)
         names.append(
-            template_ref.startswith(f"{template.uri}/version/", autoescape=True)
+            record_template.startswith(f"{template.uri}/version/", autoescape=True)
         )
-    return select(ResourceBase.uri, template_ref.label("version_uri")).where(
+    return select(ResourceBase.uri, record_template.label("version_uri")).where(
         ResourceBase.type.in_(RECORD_TYPES), or_(*names)
     )
 
@@ -98,12 +140,12 @@ def pinned_records(
     sharing one arrive together, and streamed rather than loaded at once.
     """
     stmt = (
-        select(ResourceBase.uri, template_ref, ResourceBase.data)
+        select(ResourceBase.uri, record_template, ResourceBase.data)
         .where(
             ResourceBase.type.in_(RECORD_TYPES),
-            template_ref.startswith(f"{profile.uri}/version/", autoescape=True),
+            record_template.startswith(f"{profile.uri}/version/", autoescape=True),
         )
-        .order_by(template_ref, ResourceBase.uri)
+        .order_by(record_template, ResourceBase.uri)
         .execution_options(yield_per=batch_size)
     )
     for uri, version_uri, data in db.execute(stmt):
@@ -116,7 +158,7 @@ def find_record(db: Session, uri: str) -> tuple[str | None, Any] | None:
     The pointer is None for a record that names no template.
     """
     row = db.execute(
-        select(template_ref, ResourceBase.data).where(
+        select(record_template, ResourceBase.data).where(
             ResourceBase.uri == uri, ResourceBase.type.in_(RECORD_TYPES)
         )
     ).first()
