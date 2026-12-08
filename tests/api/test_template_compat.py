@@ -12,6 +12,7 @@ from bluecore_api.app.utils.template_compat import (
     TemplateError,
     breaking_changes,
     parse_template,
+    profile_key,
     record_problems,
     select_nested,
     template_changes,
@@ -353,6 +354,24 @@ def test_nested_bump_to_a_version_that_cant_be_loaded():
     assert reasons(old, new, record(WITH_TITLE), NESTED) == [
         f"could not load nested template {MISSING} to check it against"
     ]
+
+
+@pytest.mark.parametrize(
+    "ref, key",
+    [
+        (version(1, 3), profile_uri(1)),
+        (profile_uri(1), profile_uri(1)),
+        ("pcc:bf2:Title", "pcc:bf2:Title"),
+        (f"{profile_uri(1)}/version/latest", f"{profile_uri(1)}/version/latest"),
+    ],
+)
+def test_profile_key(ref, key):
+    """Versions of one profile share a key; anything else is its own key.
+
+    The rule comes from bluecore_models (#412), so this also catches the two
+    packages drifting apart on what a versioned profile URI is.
+    """
+    assert profile_key(ref) == key
 
 
 def test_template_cache_lists_what_it_could_not_load():
