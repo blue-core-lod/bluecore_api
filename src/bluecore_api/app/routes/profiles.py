@@ -5,6 +5,7 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 from bluecore_models.models import Profile
+from bluecore_models.models.profile import split_version_uri
 from bluecore_models.utils.graph import load_jsonld, replace_uri
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from rdflib import RDF, IdentifiedNode, Namespace, URIRef
@@ -17,7 +18,6 @@ from bluecore_api.app.utils.profile_usage import (
     referenced_by,
 )
 from bluecore_api.app.utils.profile_versions import (
-    VERSION_URI,
     latest_version_uri,
     with_version_uri,
 )
@@ -217,12 +217,8 @@ def _pinned_record(db: Session, profile: Profile, resource_uri: str) -> tuple[st
             status_code=404, detail=f"Work or Instance {resource_uri} not found"
         )
     version_uri, data = found
-    versioned = VERSION_URI.fullmatch(version_uri or "")
-    if (
-        version_uri is None
-        or versioned is None
-        or versioned["profile_uri"] != profile.uri
-    ):
+    pinned_profile_uri, version_id = split_version_uri(version_uri or "")
+    if version_uri is None or version_id is None or pinned_profile_uri != profile.uri:
         raise HTTPException(
             status_code=422,
             detail=f"{resource_uri} is not pinned to a version of profile {profile.uuid}",

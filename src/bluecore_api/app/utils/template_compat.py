@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from bluecore_models.models import Profile
+from bluecore_models.models.profile import split_version_uri
 from fastapi import HTTPException
 from rdflib import RDF, Graph, Literal, Namespace, URIRef
 from rdflib.collection import Collection
@@ -26,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from bluecore_api.app.utils.jsonld import load_jsonld_from_model
 from bluecore_api.app.utils.profile_usage import pinned_records
-from bluecore_api.app.utils.profile_versions import VERSION_URI, resolve_version_uri
+from bluecore_api.app.utils.profile_versions import resolve_version_uri
 
 SINOPIA = Namespace("http://sinopia.io/vocabulary/")
 PROPERTY_TYPE = str(SINOPIA["propertyType/"])
@@ -205,8 +206,7 @@ def stored_template(data) -> ResourceTemplate:
 
 def profile_key(ref: str) -> str:
     """The profile a nested reference names, whichever version it pins."""
-    match = VERSION_URI.fullmatch(ref)
-    return match["profile_uri"] if match else ref
+    return split_version_uri(ref)[0]
 
 
 class TemplateCache:
@@ -232,7 +232,7 @@ class TemplateCache:
         return sorted(ref for ref, found in self._cache.items() if found is None)
 
     def _load(self, ref: str) -> ResourceTemplate | None:
-        if VERSION_URI.fullmatch(ref):
+        if split_version_uri(ref)[1] is not None:
             try:
                 _, version = resolve_version_uri(self.db, ref)
             except HTTPException:

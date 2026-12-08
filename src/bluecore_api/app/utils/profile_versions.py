@@ -5,20 +5,13 @@ GET /profiles/{uuid}/version/{version_id}. The API builds them so that clients
 never have to. See blue-core-lod/bluecore_api#338.
 """
 
-import re
-
 from bluecore_models.models import Profile, Version
+from bluecore_models.models.profile import split_version_uri
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from bluecore_api.schemas.schemas import ProfileSchema
-
-# The host is left open: the lookup by URI rejects a wrong one, and tying it to
-# BLUECORE_URL would refuse stored URIs whenever the two are spelled differently.
-VERSION_URI = re.compile(
-    r"(?P<profile_uri>.+/profiles/[0-9a-f-]{36})/version/(?P<version_id>[0-9]+)"
-)
 
 
 def version_uri(profile: Profile, version_id: int) -> str:
@@ -56,25 +49,21 @@ def resolve_version_uri(db: Session, uri: str) -> tuple[Profile, Version]:
     profile is a 404 too: versions.id is global, so without the resource_id
     check any version would resolve under any profile's URI.
     """
-    match = VERSION_URI.fullmatch(uri)
-    if match is None:
+    profile_uri, version_id = split_version_uri(uri)
+    if version_id is None:
         raise HTTPException(
             status_code=422, detail=f"{uri} is not a versioned profile URI"
         )
     profile = (
-        db.execute(select(Profile).where(Profile.uri == match["profile_uri"]))
-        .scalars()
-        .first()
+        db.execute(select(Profile).where(Profile.uri == profile_uri)).scalars().first()
     )
     if profile is None:
-        raise HTTPException(
-            status_code=404, detail=f"Profile {match['profile_uri']} not found"
-        )
+        raise HTTPException(status_code=404, detail=f"Profile {profile_uri} not found")
     version = (
         db.execute(
             select(Version)
             .where(Version.resource_id == profile.id)
-            .where(Version.id == int(match["version_id"]))
+            .where(Version.id == version_id)
         )
         .scalars()
         .one_or_none()
