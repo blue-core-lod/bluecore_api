@@ -939,6 +939,19 @@ def test_validate_resource_pinned_to_another_profile(client, db_session):
     assert response.status_code == 422
 
 
+def test_validate_resource_that_names_no_template(client, db_session):
+    """A record with no template pointer is pinned to nothing, so it's a 422."""
+    profile = post_profile(client, json.dumps(template(WORK, NOTE)))
+    record = f"{BCLD}/works/w1"
+    db_session.add(Work(uri=record, data={"@id": record, "@type": ["Work"]}))
+    db_session.commit()
+
+    response = check_resource(client, profile, record)
+
+    assert response.status_code == 422
+    assert "is not pinned to a version of profile" in response.json()["detail"]
+
+
 def test_validate_resource_on_latest(client, db_session):
     profile = post_profile(client, json.dumps(template(WORK, NOTE, DATE)))
     record = add_record(
