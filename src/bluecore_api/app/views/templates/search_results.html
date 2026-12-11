@@ -6,7 +6,7 @@
 
 {% block page_title %}{{ "Search" if landing else "Search results" }}{% endblock %}
 
-{% block body_class %}bc-search-page{% endblock %}
+{% block body_class %}bc-search-page{% if not landing %} bc-search-results-page{% endif %}{% endblock %}
 
 {% block head %}
     <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/search.css').path }}">
@@ -16,9 +16,7 @@
 
 {% block shared_header %}
     <bluecore-header app-name="SEARCH" current-app="search"
-                     {% if SEARCH_LOGOUT_URL %}logout data-logout-url="{{ SEARCH_LOGOUT_URL }}"{% endif %}>
-        <a class="bc-search-home" href="/">Blue Core</a>
-    </bluecore-header>
+                     {% if SEARCH_LOGOUT_URL %}logout data-logout-url="{{ SEARCH_LOGOUT_URL }}"{% endif %}></bluecore-header>
 {% endblock %}
 
 {% block header %}{% endblock %}
