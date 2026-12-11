@@ -4,7 +4,35 @@
 
 {% extends "base.html" %}
 
-{% block page_title %}Search results{% endblock %}
+{% block page_title %}{{ "Search" if landing else "Search results" }}{% endblock %}
+
+{% block body_class %}bc-search-page{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/search.css').path }}">
+    <script src="{{ HEADER_FOOTER_SCRIPT }}"></script>
+    <script src="{{ request.url_for('static_files', path='js/search.js').path }}" defer></script>
+{% endblock %}
+
+{% block shared_header %}
+    <bluecore-header app-name="SEARCH" current-app="search"
+                     {% if SEARCH_LOGOUT_URL %}logout data-logout-url="{{ SEARCH_LOGOUT_URL }}"{% endif %}>
+        <a class="bc-search-home" href="/">Blue Core</a>
+    </bluecore-header>
+{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block search_form %}
+    <div class="bc-search-hero">
+        {% if landing %}<h1>Search Blue Core</h1>{% endif %}
+        {% with full_search_form = true %}
+            {% include "_search_form.html" %}
+        {% endwith %}
+    </div>
+{% endblock %}
+
+{% block shared_footer %}<bluecore-footer></bluecore-footer>{% endblock %}
 
 {####  Result List Section  ####}
 {% macro result_list(items) -%}
@@ -17,6 +45,19 @@
 
 {####  Content Block Section  ####}
 {% block content %}
+{% if landing %}
+    <section class="bc-recent-searches" aria-labelledby="recent-searches">
+        <h2 id="recent-searches">Recent searches</h2>
+        {% for type, heading in (("works", "Works"), ("instances", "Instances")) %}
+            <section aria-labelledby="recent-{{ type }}">
+                <h3 id="recent-{{ type }}">{{ heading }}</h3>
+                <p class="bc-muted">No recent searches.</p>
+                <ul class="bc-results" data-recent-type="{{ type }}" hidden></ul>
+            </section>
+        {% endfor %}
+    </section>
+{% else %}
+    {% if remember_search %}<div data-remember-search hidden></div>{% endif %}
     <h1 class="bc-doctype">Search results</h1>
     <div class="top-pagination">
         {####  Number of results ####}
@@ -74,4 +115,5 @@
             {% endif %}
         </nav>
     {% endif %}
+{% endif %}
 {% endblock %}

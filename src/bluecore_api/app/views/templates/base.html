@@ -9,9 +9,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block page_title %}{{ title }}{% endblock %} · Blue Core</title>
     <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/bluecore.css').path }}">
+    {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
+{% block shared_header %}{% endblock %}
 <div class="bc-page">
+    {% block header %}
     <!--
       Mobile menu state lives in this checkbox (pure-CSS hamburger, no JS).
       It precedes the header and hero so the :checked state can reveal both the
@@ -35,45 +38,13 @@
             <a href="https://dev.bcld.info/" target="_blank">Tools</a>
         </nav>
     </header>
+    {% endblock %}
 
-    {####  Search Option Dropdown Section  ####}
+    {% block search_form %}
     <div class="bc-hero">
-        <form class="bc-search" action="{{ request.url_for('search_html').path }}" method="get" role="search">
-            <select name="type" aria-label="Resource type">
-                {####  Search BIBFRAME All Resources  ####}
-                <option value="all"{% if not search_type or search_type == 'all' %} selected{% endif %}>
-                    BIBFRAME All
-                </option>
-                {####  Search BIBFRAME Works Resources  ####}
-                <option value="works"{% if search_type == 'works' %} selected{% endif %}>
-                    BIBFRAME Works
-                </option>
-                {####  Search BIBFRAME Instances Resources  ####}
-                <option value="instances"{% if search_type == 'instances' %} selected{% endif %}>
-                    BIBFRAME Instances
-                </option>
-                {####  Search BIBFRAME Hubs Resources  ####}
-                <option value="hubs"{% if search_type == 'hubs' %} selected{% endif %}>
-                    BIBFRAME Hubs
-                </option>
-            </select>
-            {#### Limit matching to selected resource fields. ####}
-            <select name="scope" aria-label="Search scope">
-                <option value="all"{% if not search_scope or search_scope == 'all' %} selected{% endif %}>
-                    All fields
-                </option>
-                <option value="title"{% if search_scope == 'title' %} selected{% endif %}>
-                    Title
-                </option>
-                <option value="identifier"{% if search_scope == 'identifier' %} selected{% endif %}>
-                    Identifier
-                </option>
-            </select>
-            <input type="search" name="q" value="{{ search_q|default('', true) }}" placeholder="Start typing…">
-            <button type="submit">Search</button>
-        </form>
+        {% include "_search_form.html" %}
     </div>
-
+    {% endblock %}
 
     {####  Render Blocks from templates/resource.html && templates/search_results.html  ####}
     <main class="bc-layout">
@@ -86,5 +57,6 @@
     </main>
 
 </div>
+{% block shared_footer %}{% endblock %}
 </body>
 </html>

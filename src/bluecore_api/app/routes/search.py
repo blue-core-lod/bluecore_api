@@ -386,13 +386,24 @@ def search_html(
 ) -> HTMLResponse:
     """Public, HTML search for BIBFRAME Works, Instances and Hubs.
 
-    Backs the header search box (the form posts here, distinct from the
-    JSON `GET /search/`) and renders the ``search_results.html`` template.
+    Renders the search landing page or results, distinct from JSON `GET /search/`.
     """
+    context = {
+        "search_q": q,
+        "search_type": str(type),
+        "search_scope": str(scope),
+    }
+    if not q.strip():
+        return templates.TemplateResponse(
+            request, "search_results.html", {**context, "landing": True}
+        )
+
     stmt = select(ResourceBase).where(ResourceBase.type.in_(get_types(type)))
     stmt, has_search_query = apply_resource_search(stmt, q, scope)
-    total = db.scalar(create_count_query(stmt)) or 0
-    results = db.execute(stmt.offset(offset).limit(limit)).scalars().all()
+    total = (db.scalar(create_count_query(stmt)) or 0) if has_search_query else 0
+    results = (
+        db.execute(stmt.offset(offset).limit(limit)).scalars().all() if total else []
+    )
     for result in results:
         with_context(result.data)
 
@@ -428,17 +439,18 @@ def search_html(
         "start": offset + 1 if total else 0,
         "end": offset + len(results),
         "total": total,
-        "prev_url": page_url(max(offset - limit, 0)) if offset > 0 else None,
-        "next_url": page_url(offset + limit) if offset + len(results) < total else None,
+        "prev_url": page_url(max(offset - limit, 0)) if total and offset > 0 else None,
+        "next_url": page_url(offset + limit)
+        if limit and offset + len(results) < total
+        else None,
     }
 
     return templates.TemplateResponse(
         request,
         "search_results.html",
         {
-            "search_q": q,
-            "search_type": str(type),
-            "search_scope": str(scope),
+            **context,
+            "remember_search": offset == 0 and has_search_query,
             "total": total,
             "groups": groups,
             "results": None,
