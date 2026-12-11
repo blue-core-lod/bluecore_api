@@ -10,16 +10,7 @@
 
 {% block head %}
     <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/search.css').path }}">
-    <script src="{{ HEADER_FOOTER_SCRIPT }}"></script>
-    <script src="{{ request.url_for('static_files', path='js/search.js').path }}" defer></script>
 {% endblock %}
-
-{% block shared_header %}
-    <bluecore-header app-name="SEARCH" current-app="search"
-                     {% if SEARCH_LOGOUT_URL %}logout data-logout-url="{{ SEARCH_LOGOUT_URL }}"{% endif %}></bluecore-header>
-{% endblock %}
-
-{% block header %}{% endblock %}
 
 {% block search_form %}
     <div class="bc-search-hero">
@@ -29,8 +20,6 @@
         {% endwith %}
     </div>
 {% endblock %}
-
-{% block shared_footer %}<bluecore-footer></bluecore-footer>{% endblock %}
 
 {####  Result List Section  ####}
 {% macro result_list(items) -%}

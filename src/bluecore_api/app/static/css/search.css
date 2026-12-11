@@ -2,27 +2,14 @@
   --bc-search-blue: #003caf;
   --bc-search-content-width: min(76%, 1000px);
   --bc-search-rule: #ababa9;
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
   background: #fff;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-size: 15px;
-}
-
-.bc-search-page .bluecore-header {
-  border-bottom-color: var(--bc-search-blue);
-}
-
-.bc-search-page bluecore-footer {
-  position: static;
-  margin-top: auto;
 }
 
 .bc-search-page .bc-page {
-  min-height: 0;
   width: 100%;
   border: 0;
+  font-size: 15px;
 }
 
 .bc-search-hero {
@@ -134,7 +121,7 @@
   background: #002b80;
 }
 
-.bc-search-page :is(a, button, input, select):focus-visible {
+.bc-search-page .bc-page :is(a, button, input, select):focus-visible {
   outline: 2px solid var(--bc-search-blue);
   outline-offset: 2px;
 }
