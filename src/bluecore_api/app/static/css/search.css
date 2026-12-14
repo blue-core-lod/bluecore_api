@@ -2,8 +2,15 @@
   --bc-search-blue: #003caf;
   --bc-search-content-width: min(76%, 1000px);
   --bc-search-rule: #ababa9;
+  height: auto;
+  min-height: 100%;
   background: #fff;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.bc-search-page bluecore-footer {
+  position: static;
+  z-index: auto;
 }
 
 .bc-search-page .bc-page {
