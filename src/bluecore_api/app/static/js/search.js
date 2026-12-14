@@ -77,3 +77,23 @@ if (recentLists.length) {
     if (event.persisted) renderRecentSearches();
   });
 }
+
+const resultOptions = document.querySelector(".bc-results-options");
+if (resultOptions) {
+  resultOptions.querySelector("[data-apply-results]").hidden = true;
+  resultOptions.addEventListener("change", () => resultOptions.requestSubmit());
+}
+
+const resultActions = document.querySelector(".bc-results-actions");
+if (resultActions) {
+  const previews = document.querySelectorAll(".bc-result");
+
+  resultActions.addEventListener("click", (event) => {
+    const action = event.target.closest("[data-expand-results], [data-collapse-results]");
+    if (!action || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+    event.preventDefault();
+    const expanded = action.hasAttribute("data-expand-results");
+    for (const preview of previews) preview.open = expanded;
+  });
+}

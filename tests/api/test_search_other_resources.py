@@ -54,7 +54,7 @@ def test_other_resources_excluded_from_search(client, db_session):
         assert f'href="{uri}"' not in body, uri
 
 
-def test_single_type_search_shows_heading(client, db_session):
+def test_single_type_search_shows_only_the_matching_record(client, db_session):
     from bluecore_models.models import Work
 
     db_session.add(
@@ -72,4 +72,9 @@ def test_single_type_search_shows_heading(client, db_session):
     db_session.commit()
     resp = client.get("/search", params={"q": TOKEN, "type": "works"})
     assert resp.status_code == 200
-    assert ">Works</h2>" in resp.text
+    assert "Search Results (1)" in resp.text
+    assert '<option value="works" selected>' in resp.text
+    assert (
+        'href="https://bcld.info/works/00000000-0000-0000-0000-000000006100"'
+        in resp.text
+    )

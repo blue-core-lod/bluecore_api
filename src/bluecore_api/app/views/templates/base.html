@@ -10,7 +10,7 @@
     <title>{% block page_title %}{{ title }}{% endblock %} · Blue Core</title>
     <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/bluecore.css').path }}">
     <script src="{{ HEADER_FOOTER_SCRIPT }}"></script>
-    <script src="{{ request.url_for('static_files', path='js/search.js').path }}" defer></script>
+    <script src="{{ request.url_for('static_files', path='js/search.js').path }}?v={{ static_asset_version('js/search.js') }}" defer></script>
     {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">

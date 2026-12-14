@@ -26,5 +26,9 @@
         </option>
     </select>
     <input type="search" name="q" aria-label="Search Blue Core" value="{{ search_q|default('', true) }}" placeholder="{{ "Search by keyword" if full_search_form else "Start typing…" }}">
+    {% if sort is defined %}
+        <input type="hidden" name="sort" value="{{ sort }}">
+        {% if limit %}<input type="hidden" name="limit" value="{{ limit }}">{% endif %}
+    {% endif %}
     <button type="submit">Search</button>
 </form>
