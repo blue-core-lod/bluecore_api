@@ -1,50 +1,95 @@
-{##############################################################################}
-{##  Resource template where `Show` view renders Hubs, Works or Instances  ####}
-{##############################################################################}
-
 {% extends "base.html" %}
-{#### with context: alt_formats builds URLs with request.url_for ####}
 {% import "_fields.html" as f with context %}
 
-{####  Content Block Section  ####}
-{% block content %}
-    <h1 class="bc-doctype">{{ doc_type }}</h1>
-    {% if read_as_stored %}
-        {#### The record names a context this deploy cannot read; see views/model.read ####}
-        <p class="bc-notice bc-notice-advisory" role="note">
-            This record is stored in a format this version of Blue Core does not
-            recognise, so some of its fields may be missing or shown wrongly.
-        </p>
+{% set exportable = not (is_work or is_hub) %}
+
+{% macro record_step(url, direction, label, icon) %}
+    {% if url %}
+        <a class="bc-record-step bc-record-step-{{ direction }}" href="{{ url }}" rel="{{ direction }}">
+    {% else %}
+        <span class="bc-record-step bc-record-step-{{ direction }}" role="link" aria-disabled="true">
     {% endif %}
-    {% for field in fields %}
-        {{ f.render_field(field) }}
-    {% endfor %}
-    {{ f.alt_formats(resource_uri, is_work, is_hub) }}
+        <img src="{{ icon }}" alt="" width="7" height="9">
+        {{ label }}
+    {% if url %}</a>{% else %}</span>{% endif %}
+{% endmacro %}
+
+{% block body_class %}bc-search-page bc-record-page{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/search.css').path }}?v={{ static_asset_version('css/search.css') }}">
+    <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/record.css').path }}?v={{ static_asset_version('css/record.css') }}">
+    {% if exportable %}{{ f.export_scripts() }}{% endif %}
 {% endblock %}
 
-{####  Sidebar Block Section  ####}
-{% block sidebar %}
-    {#### Only Instances export (see alt_formats), so only they carry the export notice ####}
-    {% set exportable = not (is_work or is_hub) %}
-    {% if sidebar or exportable %}
-        {#### Right-hand column: the sidebar, with the export notice beneath it ####}
-        <div class="bc-side">
-            {% if sidebar %}
-                <aside class="bc-sidebar">
-                    {% for field in sidebar %}
-                        <h2>{{ field.label }}</h2>
-                        <ul>
-                            {% for v in field['values'] %}
-                                <li>{{ f.render_value(v) }}</li>
-                            {% endfor %}
-                        </ul>
-                    {% endfor %}
-                </aside>
-            {% endif %}
-            {% if exportable %}
-                {#### Export success/error message, filled in by static/js/export.js ####}
-                <p id="bc-export-notice" class="bc-notice" role="status" aria-live="polite" hidden></p>
-            {% endif %}
+{% block search_form %}
+    <div class="bc-search-band">
+        <div class="bc-search-hero">
+            {% with full_search_form = true %}
+                {% include "_search_form.html" %}
+            {% endwith %}
         </div>
+    </div>
+{% endblock %}
+
+{% block top_navigation %}
+    {% if record_pagination %}
+        <nav class="bc-record-pager" aria-label="Search records">
+            <a class="bc-record-back" href="{{ record_pagination.results_url }}">
+                <span aria-hidden="true">&larr;</span> Search results
+            </a>
+            {% if record_pagination.position %}
+                {% set chevron = request.url_for('static_files', path='img/record-chevron.svg').path %}
+                <div class="bc-record-steps">
+                    {{ record_step(record_pagination.prev_url, "prev", "Previous", chevron) }}
+                    <span>
+                        <strong>{{ "{:,}".format(record_pagination.position) }}</strong> of
+                        <strong>{{ "{:,}".format(record_pagination.total) }}</strong>
+                    </span>
+                    {{ record_step(record_pagination.next_url, "next", "Next", chevron) }}
+                </div>
+            {% endif %}
+        </nav>
     {% endif %}
+{% endblock %}
+{% block main_attributes %} aria-labelledby="bc-record-title"{% endblock %}
+
+{% block layout %}
+    <header class="bc-record-heading">
+        <p>{{ doc_type }}</p>
+        <h1 id="bc-record-title">{{ title }}</h1>
+    </header>
+    <div class="bc-side">
+        {% include "_record_actions.html" %}
+        {% if sidebar %}
+            <aside class="bc-sidebar" aria-label="Related resources">
+                {% for field in sidebar %}
+                    <h2>{{ field.label }}</h2>
+                    <ul>
+                        {% for v in field['values'] %}
+                            <li>{{ f.render_value(v) }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endfor %}
+            </aside>
+        {% endif %}
+        {% if exportable %}
+            <p id="bc-export-notice" class="bc-notice" role="status" aria-live="polite" hidden></p>
+        {% endif %}
+    </div>
+    <div class="bc-main">
+        {% if read_as_stored %}
+            <p class="bc-notice bc-notice-advisory" role="note">
+                This record is stored in a format this version of Blue Core does not
+                recognise, so some of its fields may be missing or shown wrongly.
+            </p>
+        {% endif %}
+        {% for field in fields %}
+            {# Keep distinct or multiple title values in the metadata. #}
+            {% if field.label != "Title" or field['values']|length != 1 or field['values'][0].text != title %}
+                {{ f.render_field(field) }}
+            {% endif %}
+        {% endfor %}
+        {{ f.alt_formats(resource_uri) }}
+    </div>
 {% endblock %}

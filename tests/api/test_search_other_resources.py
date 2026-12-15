@@ -74,7 +74,4 @@ def test_single_type_search_shows_only_the_matching_record(client, db_session):
     assert resp.status_code == 200
     assert "Search Results (1)" in resp.text
     assert '<option value="works" selected>' in resp.text
-    assert (
-        'href="https://bcld.info/works/00000000-0000-0000-0000-000000006100"'
-        in resp.text
-    )
+    assert 'href="/api/works/00000000-0000-0000-0000-000000006100.html?' in resp.text

@@ -69,6 +69,8 @@ def serialize(
     Versions use this: they have no HTML view of their own."""
     if format in serializer_format_registry:
         return serializer_format_registry[format](doc, expand)
+    if format == "html" and allow_html:
+        return as_html(doc, request)
     for accept in accept_media_types(request.headers.get("accept", "")):
         if (
             accept == "text/html" and allow_html

@@ -22,16 +22,12 @@
     </div>
     {% endblock %}
 
-    {####  Render Blocks from templates/resource.html && templates/search_results.html  ####}
-    <main class="bc-layout">
-        <div class="bc-main">
-            {####  Render Content Section from `resource` OR `search_results` ####}
-            {% block content %}{% endblock %}
-        </div>
-        {####  Render Sidebar Section from `resource` ####}
-        {% block sidebar %}{% endblock %}
+    {% block top_navigation %}{% endblock %}
+    <main class="bc-layout"{% block main_attributes %}{% endblock %}>
+        {% block layout %}
+            <div class="bc-main">{% block content %}{% endblock %}</div>
+        {% endblock %}
     </main>
-
 </div>
 <bluecore-footer></bluecore-footer>
 </body>

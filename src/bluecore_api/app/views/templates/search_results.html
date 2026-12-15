@@ -95,14 +95,14 @@
         <ol class="bc-result-list" start="{{ offset + 1 }}" role="list">
             {% for result in results %}
                 <li>
-                    {% if result.uri %}
-                        <a class="bc-result-title" href="{{ result.uri }}">
+                    {% if result.href %}
+                        <a class="bc-result-title" href="{{ result.href }}">
                     {% else %}
                         <div class="bc-result-title">
                     {% endif %}
                         <span class="bc-result-number" aria-hidden="true">{{ offset + loop.index }}.</span>
                         <span>{{ result.title }}</span>
-                    {% if result.uri %}</a>{% else %}</div>{% endif %}
+                    {% if result.href %}</a>{% else %}</div>{% endif %}
                     {% if result.fields %}
                         <details class="bc-result"{% if expanded %} open{% endif %}>
                             <summary aria-label="Preview for {{ result.title }}"></summary>

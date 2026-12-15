@@ -1,6 +1,7 @@
 import os
 import re
 import unicodedata
+from enum import StrEnum
 from math import ceil
 from typing import Literal
 from urllib.parse import urlencode
@@ -14,7 +15,7 @@ from bluecore_models.utils.search import normalize_symbols
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import ColumnElement, Select, and_, func, literal, or_, select
-from sqlalchemy.orm import Session, noload
+from sqlalchemy.orm import Session, noload, object_session
 
 from bluecore_api.app.utils.jsonld import with_context
 from bluecore_api.app.utils.profile_versions import with_version_uri
@@ -363,6 +364,136 @@ def search(
     }
 
 
+class SearchSort(StrEnum):
+    RELEVANCE = "relevance"
+    NEWEST = "newest"
+    OLDEST = "oldest"
+
+
+def _html_search_query(
+    stmt: Select, q: str, type: SearchType, scope: SearchScope, sort: SearchSort
+) -> tuple[Select, bool]:
+    stmt = stmt.where(ResourceBase.type.in_(get_types(type)))
+    stmt, has_search_query = apply_resource_search(stmt, q, scope)
+    if sort != SearchSort.RELEVANCE:
+        date_order = (
+            ResourceBase.created_at.desc()
+            if sort == SearchSort.NEWEST
+            else ResourceBase.created_at.asc()
+        )
+        stmt = stmt.order_by(None).order_by(date_order.nulls_last(), ResourceBase.id)
+    return stmt, has_search_query
+
+
+def _record_link(
+    request: Request,
+    kind: str,
+    uuid: object,
+    uri: str,
+    params: dict[str, str | int],
+    position: int,
+) -> str:
+    if uuid is None:
+        return uri
+    name = kind.removesuffix("s")
+    path = request.url_for(f"read_{name}", **{f"{name}_uuid": f"{uuid}.html"}).path
+    return f"{path}?{urlencode({**params, 'position': position})}"
+
+
+def record_search_context(record: ResourceBase, request: Request) -> dict[str, object]:
+    """Recover search navigation using the same order as the result list."""
+    query = request.query_params
+    q = query.get("q", "")
+    if not q.strip() or "position" not in query:
+        return {}
+    try:
+        kind = SearchType(query.get("type", SearchType.ALL))
+        scope = SearchScope(query.get("scope", SearchScope.ALL))
+        sort = SearchSort(query.get("sort", SearchSort.RELEVANCE))
+        limit = int(query["limit"])
+        offset = int(query["offset"])
+        position = int(query["position"])
+    except (KeyError, ValueError):
+        return {}
+    if not 1 <= limit <= 100 or not 0 <= offset < position <= offset + limit:
+        return {}
+    if position >= 2**63 - 1:
+        return {}
+
+    params: dict[str, str | int] = {
+        "q": q,
+        "type": kind,
+        "scope": scope,
+        "sort": sort,
+        "limit": limit,
+        "offset": offset,
+    }
+    results_params = params.copy()
+    if query.get("search_expanded") == "all":
+        params["search_expanded"] = "all"
+        results_params["expand"] = "all"
+    results_path = request.url_for("search_html").path
+    pager: dict[str, str | int] = {
+        "results_url": f"{results_path}?{urlencode(results_params)}"
+    }
+    context: dict[str, object] = {
+        "search_q": q,
+        "search_type": kind,
+        "search_scope": scope,
+        "sort": sort,
+        "limit": limit,
+        "record_pagination": pager,
+    }
+    db = object_session(record)
+    if db is None:
+        return context
+    stmt, has_search_query = _html_search_query(
+        select(
+            ResourceBase.id,
+            ResourceBase.type,
+            ResourceBase.uuid,
+            ResourceBase.uri,
+            func.count().over().label("total"),
+        ),
+        q,
+        kind,
+        scope,
+        sort,
+    )
+    if not has_search_query:
+        return context
+
+    start = max(0, position - 2)
+    rows = db.execute(stmt.offset(start).limit(position + 1 - start)).all()
+    index = position - 1 - start
+    if index >= len(rows) or rows[index].id != record.id:
+        # Results may have moved since the list was loaded.
+        return context
+
+    pager["position"] = position
+    pager["total"] = rows[index].total
+    for delta, direction in ((-1, "prev_url"), (1, "next_url")):
+        neighbor = index + delta
+        if not 0 <= neighbor < len(rows):
+            continue
+        _, neighbor_kind, uuid, uri, _ = rows[neighbor]
+        target = position + delta
+        target_offset = offset
+        if target <= offset:
+            target_offset = max(0, offset - limit)
+        elif target > offset + limit:
+            target_offset = offset + limit
+        pager[direction] = _record_link(
+            request,
+            neighbor_kind,
+            uuid,
+            uri,
+            {**params, "offset": target_offset},
+            target,
+        )
+    return context
+
+
 @endpoints.get("/search", response_class=HTMLResponse, include_in_schema=False)
 def search_html(
     request: Request,
@@ -372,7 +503,7 @@ def search_html(
     q: str = "",
     type: SearchType = SearchType.ALL,
     scope: SearchScope = SearchScope.ALL,
-    sort: Literal["relevance", "newest", "oldest"] = "relevance",
+    sort: SearchSort = SearchSort.RELEVANCE,
     expand: Literal["all"] | None = None,
 ) -> HTMLResponse:
     """Public HTML search, distinct from JSON GET /search/."""
@@ -386,15 +517,9 @@ def search_html(
             request, "search_results.html", {**context, "landing": True}
         )
 
-    stmt = select(ResourceBase).where(ResourceBase.type.in_(get_types(type)))
-    stmt, has_search_query = apply_resource_search(stmt, q, scope)
-    if sort != "relevance":
-        date_order = (
-            ResourceBase.created_at.desc()
-            if sort == "newest"
-            else ResourceBase.created_at.asc()
-        )
-        stmt = stmt.order_by(None).order_by(date_order.nulls_last(), ResourceBase.id)
+    stmt, has_search_query = _html_search_query(
+        select(ResourceBase), q, type, scope, sort
+    )
 
     total = (db.scalar(create_count_query(stmt)) or 0) if has_search_query else 0
     results = (
@@ -411,19 +536,30 @@ def search_html(
 
     # url_for includes the deployment's root path (e.g. /api).
     base = request.url_for("search_html").path
+    params: dict[str, str | int] = {
+        "q": q,
+        "type": type,
+        "scope": scope,
+        "sort": sort,
+        "limit": limit,
+    }
 
     def page_url(new_offset: int, *, expand_all: bool = False) -> str:
-        params = {
-            "q": q,
-            "type": str(type),
-            "scope": str(scope),
-            "sort": sort,
-            "limit": limit,
-            "offset": new_offset,
-        }
+        page_params = {**params, "offset": new_offset}
         if expand_all:
-            params["expand"] = "all"
-        return f"{base}?{urlencode(params)}"
+            page_params["expand"] = "all"
+        return f"{base}?{urlencode(page_params)}"
+
+    record_params = {**params, "offset": offset}
+    if expand == "all":
+        record_params["search_expanded"] = "all"
+    previews = []
+    for position, record in enumerate(results, offset + 1):
+        preview = result_preview(record, label_map)
+        preview["href"] = _record_link(
+            request, record.type, record.uuid, record.uri, record_params, position
+        )
+        previews.append(preview)
 
     page_count = ceil(total / limit) if limit else 0
     current_page = offset // limit + 1 if limit else 1
@@ -449,7 +585,7 @@ def search_html(
             **context,
             "remember_search": offset == 0 and has_search_query,
             "total": total,
-            "results": [result_preview(record, label_map) for record in results],
+            "results": previews,
             "sort": sort,
             "limit": limit,
             "offset": offset,

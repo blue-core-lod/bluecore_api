@@ -330,6 +330,7 @@ def test_search_rejects_unknown_scope(client: TestClient):
 
 def test_search_html(client: TestClient, db_session: Session):
     add_data(db_session)
+    db_session.commit()
 
     # The public, human-facing search (GET /search, distinct from JSON /search/).
     response = client.get("/search", params={"q": "kumae chedo mit"})
@@ -338,9 +339,13 @@ def test_search_html(client: TestClient, db_session: Session):
     assert re.search(
         r'<script src="[^"]*/static/js/search\.js\?v=\d+" defer>', response.text
     )
-    # The single matching Work links to its dereferenceable URL.
+    # The legacy canonical URI still opens the record in this deployment.
     assert "Search Results (1)" in response.text
-    assert test_work_bluecore_uri in response.text
+    href = _record_links(response.text)[0]
+    assert href.startswith(f"/api/works/{test_work_uuid}.html?")
+    record = client.get(href)
+    assert record.status_code == 200
+    assert record.headers["content-type"].startswith("text/html")
 
 
 def test_or_search(client: TestClient, db_session: Session):
@@ -446,16 +451,24 @@ def test_search_all_includes_hubs(client: TestClient, db_session: Session):
     }
 
 
+def _record_links(page: str) -> list[str]:
+    return [
+        unescape(href)
+        for href in re.findall(r'<a class="bc-result-title" href="([^"]+)"', page)
+    ]
+
+
 def test_search_html_sorts_across_types_before_paginating(
     client: TestClient, db_session: Session
 ):
     start = datetime(2020, 1, 1)
-    uris = []
+    paths = []
     for index in range(12):
         record_type = Work if index % 2 == 0 else Hub
         uuid = UUID(int=index + 100)
-        uri = f"https://bcld.info/{'works' if record_type is Work else 'hubs'}/{uuid}"
-        uris.append(uri)
+        path = f"/{'works' if record_type is Work else 'hubs'}/{uuid}"
+        uri = f"https://bcld.info{path}"
+        paths.append(f"/api{path}.html")
         db_session.add(
             record_type(
                 uuid=uuid,
@@ -472,33 +485,68 @@ def test_search_html_sorts_across_types_before_paginating(
 
     response = client.get(
         "/search",
-        params={"q": "pageorder", "sort": "newest", "limit": 10, "scope": "title"},
+        params={
+            "q": "pageorder",
+            "sort": "newest",
+            "limit": 10,
+            "scope": "title",
+            "expand": "all",
+        },
     )
     assert response.status_code == 200
     page = response.text
     assert "Search Results (12)" in page
-    assert page.count('<details class="bc-result">') == 10
+    assert page.count('<details class="bc-result" open>') == 10
+    first_page_links = _record_links(page)
+    assert [href.split("?")[0] for href in first_page_links] == paths[:1:-1]
+    first_record = client.get(first_page_links[0])
+    assert first_record.status_code == 200
     assert (
-        re.findall(r'href="(https://bcld.info/(?:works|hubs)/[^"]+)"', page)
-        == uris[:1:-1]
+        '<span class="bc-record-step bc-record-step-prev" role="link" aria-disabled="true">'
+        in first_record.text
     )
+    assert re.search(r"<strong>1</strong> of\s+<strong>12</strong>", first_record.text)
     next_links = re.findall(r'<a href="([^"]+)" rel="next">', page)
     assert len(next_links) == 2
     assert next_links[0] == next_links[1]
     next_page = client.get(unescape(next_links[0])).text
     assert 'start="11"' in next_page
-    assert (
-        re.findall(r'href="(https://bcld.info/(?:works|hubs)/[^"]+)"', next_page)
-        == uris[1::-1]
+    assert [href.split("?")[0] for href in _record_links(next_page)] == paths[1::-1]
+
+    record = client.get(first_page_links[-1])
+    assert record.status_code == 200
+    assert re.search(r"<strong>10</strong> of\s+<strong>12</strong>", record.text)
+    assert record.text.count('class="bc-record-pager"') == 1
+    assert 'value="pageorder"' in record.text
+    assert '<option value="title" selected>' in record.text
+    next_records = re.findall(
+        r'<a class="bc-record-step bc-record-step-next" href="([^"]+)" rel="next">',
+        record.text,
     )
+    assert len(next_records) == 1
+    next_record = client.get(unescape(next_records[0]))
+    assert next_record.status_code == 200
+    assert re.search(r"<strong>11</strong> of\s+<strong>12</strong>", next_record.text)
+    previous_records = re.findall(
+        r'<a class="bc-record-step bc-record-step-prev" href="([^"]+)" rel="prev">',
+        next_record.text,
+    )
+    assert [unescape(link) for link in previous_records] == [first_page_links[-1]]
+
+    return_link = re.search(
+        r'<a class="bc-record-back" href="([^"]+)">\s*<span aria-hidden="true">&larr;</span> Search results',
+        next_record.text,
+    )
+    assert return_link
+    returned = client.get(unescape(return_link[1]))
+    assert returned.status_code == 200
+    assert 'start="11"' in returned.text
+    assert '<details class="bc-result" open>' in returned.text
 
     oldest = client.get(
         "/search", params={"q": "pageorder", "sort": "oldest", "limit": 10}
     )
-    assert (
-        re.findall(r'href="(https://bcld.info/(?:works|hubs)/[^"]+)"', oldest.text)
-        == uris[:10]
-    )
+    assert [href.split("?")[0] for href in _record_links(oldest.text)] == paths[:10]
 
 
 def test_search_html_filters_hubs(client: TestClient, db_session: Session):
@@ -511,11 +559,11 @@ def test_search_html_filters_hubs(client: TestClient, db_session: Session):
     page = response.text
     assert "Search Results (1)" in page
     assert '<details class="bc-result">' in page
-    title_link = f'<a class="bc-result-title" href="{test_hub_uri}">'
+    title_link = f'<a class="bc-result-title" href="/api/hubs/{test_hub_uuid}.html?'
     assert page.index(title_link) < page.index('<details class="bc-result">')
     assert f'<summary aria-label="Preview for {test_hub_title}">' in page
     assert "View record" not in page
-    assert f'href="{test_work_bluecore_uri}"' not in page
+    assert f"/api/works/{test_work_uuid}.html?" not in page
 
     expand_link = re.search(
         r'<a href="([^"]+)" data-expand-results>Expand all</a>', page

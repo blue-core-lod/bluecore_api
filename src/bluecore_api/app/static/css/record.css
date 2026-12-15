@@ -1,0 +1,219 @@
+.bc-record-page {
+  --bc-search-content-width: min(92%, 1220px);
+  --bc-record-panel: #eef2f5;
+  --bc-record-gap: clamp(24px, 4vw, 56px);
+  --bc-link: var(--bc-search-blue);
+}
+
+.bc-record-page .bc-search-band {
+  background: var(--bc-record-panel);
+}
+
+.bc-record-page .bc-search-hero {
+  padding: 12px 0;
+}
+
+.bc-record-page .bc-search-hero .bc-search {
+  width: min(100%, 920px);
+  margin-left: auto;
+  background: #fff;
+}
+
+.bc-record-page .bc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 29%, 340px);
+  grid-template-areas:
+    "heading side"
+    "metadata side";
+  gap: 26px var(--bc-record-gap);
+  padding: clamp(32px, 4vw, 60px) 0;
+}
+
+.bc-record-heading {
+  grid-area: heading;
+  overflow-wrap: anywhere;
+}
+
+.bc-record-heading p {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.bc-record-heading h1 {
+  margin: 0;
+  font-size: clamp(26px, 2.25vw, 34px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.bc-record-page .bc-main {
+  grid-area: metadata;
+  line-height: 1.45;
+}
+
+.bc-record-page .bc-field {
+  margin: 0 0 28px;
+}
+
+.bc-record-page .bc-field h2 {
+  margin-bottom: 8px;
+}
+
+.bc-record-page .bc-field ul.bc-bulleted {
+  padding-left: 1.3em;
+  list-style: disc;
+}
+
+.bc-record-page .bc-field ul.bc-bulleted > li {
+  padding-left: 0;
+}
+
+.bc-record-page .bc-field ul.bc-bulleted > li::before {
+  content: none;
+}
+
+.bc-record-page .bc-field li + li {
+  margin-top: 4px;
+}
+
+.bc-record-page .bc-side {
+  display: block;
+  grid-area: side;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+
+.bc-record-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bc-record-action {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--bc-search-blue);
+  border-radius: 4px;
+  background: var(--bc-search-blue);
+  color: #fff;
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bc-record-action:hover {
+  text-decoration: underline;
+}
+
+.bc-record-export,
+.bc-record-actions .bc-note {
+  grid-column: 1 / -1;
+}
+
+.bc-record-export {
+  background: #fff;
+  color: var(--bc-search-blue);
+}
+
+.bc-record-action:disabled {
+  opacity: 0.7;
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.bc-record-page .bc-sidebar {
+  margin-top: 24px;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bc-record-panel);
+}
+
+.bc-record-page .bc-sidebar ul {
+  margin: 5px 0 16px;
+  padding: 0;
+}
+
+.bc-record-page .bc-sidebar ul:last-child {
+  margin-bottom: 0;
+}
+
+.bc-record-page .bc-sidebar a {
+  color: var(--bc-search-blue);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.bc-record-page .bc-sidebar a:hover {
+  text-decoration-style: solid;
+}
+
+.bc-record-pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  width: var(--bc-search-content-width);
+  margin: 8px auto;
+  font-size: 14px;
+}
+
+.bc-record-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.bc-record-back,
+.bc-record-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--bc-search-blue);
+  text-decoration: none;
+}
+
+.bc-record-back span {
+  font-size: 18px;
+}
+
+.bc-record-step-next img {
+  order: 1;
+}
+
+.bc-record-step-prev img {
+  transform: scaleX(-1);
+}
+
+.bc-record-step[aria-disabled="true"] {
+  color: var(--bc-muted);
+}
+
+.bc-record-step[aria-disabled="true"] img {
+  filter: grayscale(1);
+  opacity: 0.65;
+}
+
+.bc-record-pager a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .bc-record-page .bc-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "heading"
+      "side"
+      "metadata";
+  }
+}

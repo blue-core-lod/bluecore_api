@@ -305,6 +305,8 @@ class Relation(Ref):
 class Work(Resource):
     """The thing itself, apart from any published edition of it."""
 
+    has_instance: list[Resource] = Field(default_factory=list, alias="hasInstance")
+
 
 class Instance(Resource):
     """One published edition of a Work."""

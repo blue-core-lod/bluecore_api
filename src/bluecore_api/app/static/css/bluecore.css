@@ -9,7 +9,6 @@
   --bc-sidebar-bg: #d9effc;
   --bc-text: #111;
   --bc-muted: #677084;
-  --bc-muted-bg: rgb(213 213 216 / 0.7);
   --bc-border: #b9c8e8;
   --bc-control-border: #5d6470;
 }
@@ -230,12 +229,6 @@ bluecore-footer {
   margin-top: 58px;
 }
 
-/* An Instance with no sidebar: keep the column (and its gap) out of the
-   layout until a notice appears. */
-.bc-side:not(:has(.bc-sidebar)):has(.bc-notice[hidden]) {
-  display: none;
-}
-
 .bc-sidebar {
   min-width: auto;
   min-height: auto;
@@ -288,36 +281,6 @@ bluecore-footer {
   color: var(--bc-muted);
 }
 
-/* Disabled "Load to Marva" row: label + alert-icon tooltip */
-.bc-editor-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bc-link-disabled {
-  color: var(--bc-muted);
-  cursor: not-allowed;
-  border: solid 2px var(--bc-muted-bg);
-  border-radius: 4px;
-  padding: 1px;
-  background-color: var(--bc-muted-bg);
-}
-
-/* "Export to Catalog" is an action (POST), so a <button>, dressed as a link */
-.bc-link-button {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  color: var(--bc-link);
-  cursor: pointer;
-}
-
-.bc-link-button:hover {
-  text-decoration: underline;
-}
-
 /* Export request result, under the sidebar: green on success, red on error.
    width: 0 + min-width: 100% fills the column without the long message
    widening it past the sidebar. */
@@ -350,7 +313,7 @@ bluecore-footer {
 
 
 /*############################################################################*/
-/*#######  Advisories: Stub Flags and Tooltips Section  #######*/
+/*#######  Advisories: Stub Flags Section  #######*/
 /*#############################################################*/
 /* Stub flag: the same amber advisory colour, sized to whatever text it sits
    beside. The heading centres it with flex; the vertical-align keeps it on the
@@ -375,53 +338,6 @@ bluecore-footer {
 .bc-alert {
   vertical-align: -3px;
 }
-
-.bc-tooltip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  color: #b45309; /* amber: an advisory, not an error */
-  cursor: help;
-}
-
-.bc-tooltip-text {
-  visibility: hidden;
-  opacity: 0;
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 240px;
-  padding: 7px 10px;
-  border-radius: 5px;
-  background: var(--bc-text);
-  color: #fff;
-  font-size: 0.8rem;
-  line-height: 1.4;
-  text-align: left;
-  z-index: 10;
-  pointer-events: none;
-  transition: opacity 0.12s ease;
-}
-
-.bc-tooltip-text::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 5px solid transparent;
-  border-top-color: var(--bc-text);
-}
-
-.bc-tooltip:hover .bc-tooltip-text,
-.bc-tooltip:focus .bc-tooltip-text,
-.bc-tooltip:focus-visible .bc-tooltip-text {
-  visibility: visible;
-  opacity: 1;
-}
-
 
 /*############################################################################*/
 /*#######  Search Results Section  #######*/
