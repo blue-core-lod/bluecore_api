@@ -1,10 +1,5 @@
 "use strict";
 
-const header = document.querySelector("bluecore-header");
-header.addEventListener("bluecore-logout", () => {
-  if (header.dataset.logoutUrl) window.location.assign(header.dataset.logoutUrl);
-});
-
 const searchForm = document.querySelector(".bc-search");
 const resourceType = searchForm.elements.namedItem("type");
 const scope = searchForm.elements.namedItem("scope");
