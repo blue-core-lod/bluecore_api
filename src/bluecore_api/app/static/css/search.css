@@ -43,6 +43,7 @@
 }
 
 .bc-search-hero .bc-search {
+  --bc-search-inline-padding: 8px;
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   align-items: center;
@@ -50,7 +51,7 @@
   width: 100%;
   height: auto;
   gap: 0;
-  padding: 6px 8px;
+  padding: 6px var(--bc-search-inline-padding);
   border: 1px solid var(--bc-search-rule);
   border-radius: 2px;
   background: #fff;
@@ -108,6 +109,7 @@
 }
 
 .bc-search-hero .bc-search input[type="search"] {
+  width: calc(100% - var(--bc-search-inline-padding));
   border-left: 1px solid var(--bc-search-rule);
   padding: 0 12px;
 }
@@ -135,6 +137,10 @@
 .bc-search-page .bc-page :is(a, button, input, select, summary):focus-visible {
   outline: 2px solid var(--bc-search-blue);
   outline-offset: 2px;
+}
+
+.bc-search-hero .bc-search input[type="search"]:focus-visible {
+  outline-offset: -2px;
 }
 
 .bc-search-page .bc-layout {
@@ -391,7 +397,7 @@
 
   .bc-search-hero .bc-search {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    gap: 6px var(--bc-search-inline-padding);
   }
 
   .bc-results-toolbar .bc-pager {
@@ -412,6 +418,7 @@
 
   .bc-search-hero .bc-search input[type="search"] {
     grid-column: span 3;
+    width: 100%;
     border-left: 0;
     padding-inline: 4px;
   }
