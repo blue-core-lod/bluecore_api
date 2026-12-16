@@ -1,5 +1,7 @@
 """Build a compact preview from the same BIBFRAME fields as the record page."""
 
+from typing import TypedDict
+
 from bluecore_models.models import ResourceBase
 
 from bluecore_api.app.views import fields, model, nodes
@@ -15,11 +17,20 @@ PREVIEW_FIELDS = (
 )
 
 
-def result_preview(
-    record: ResourceBase, label_map: dict[str, str]
-) -> dict[str, object]:
+class PreviewField(TypedDict):
+    label: str
+    values: list[dict[str, object]]
+
+
+class ResultPreview(TypedDict):
+    uri: str | None
+    title: str
+    fields: list[PreviewField]
+
+
+def result_preview(record: ResourceBase, label_map: dict[str, str]) -> ResultPreview:
     resource = model.as_model(record)
-    preview = []
+    preview: list[PreviewField] = []
     title = ""
     if resource is not None:
         title = fields.title_of(resource).strip()
