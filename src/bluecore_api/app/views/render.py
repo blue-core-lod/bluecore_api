@@ -6,6 +6,7 @@ One entry point per type: main column from `fields`, sidebar from `sidebar`.
 from bluecore_models.models import Hub, Instance, Work
 from fastapi import Request, Response
 
+from bluecore_api.app.routes.search import record_search_context
 from bluecore_api.app.views import (
     fields,
     model,
@@ -28,9 +29,11 @@ def _main_column(
     nothing else.
     """
     resource = model.as_model(record)
+    fallback = nodes.id_tail(record.uri or "") or "Untitled resource"
     if resource is None:
-        return [], nodes.id_tail(record.uri), None
-    return fields.build_fields(resource, label_map), fields.title_of(resource), resource
+        return [], fallback, None
+    title = fields.title_of(resource).strip() or fallback
+    return fields.build_fields(resource, label_map), title, resource
 
 
 def render_instance_html(instance: Instance, request: Request) -> Response:
@@ -70,6 +73,7 @@ def render_instance_html(instance: Instance, request: Request) -> Response:
             "read_as_stored": resource is not None and resource.read_as_stored,
             "sidebar": sidebar_sections,
             "resource_uri": instance.uri,
+            **record_search_context(instance, request),
             "is_work": False,
             "is_hub": False,
         },
@@ -95,6 +99,18 @@ def render_work_html(work: Work, request: Request) -> Response:
     if expressed:
         sidebar.add_section(sidebar_sections, "Expression Of", expressed)
     instance_values = [sidebar.record_link(inst) for inst in work.instances]
+    if isinstance(resource, bibframe.Work):
+        known_instances = {inst.uri for inst in work.instances}
+        instance_values.extend(
+            sidebar.linked_records(
+                work,
+                [
+                    ref
+                    for ref in resource.has_instance
+                    if ref.uri not in known_instances
+                ],
+            )
+        )
     if instance_values:
         sidebar.add_section(sidebar_sections, "Has Instance", instance_values)
     relations = resource.relation if resource else []
@@ -119,6 +135,7 @@ def render_work_html(work: Work, request: Request) -> Response:
             "read_as_stored": resource is not None and resource.read_as_stored,
             "sidebar": sidebar_sections,
             "resource_uri": work.uri,
+            **record_search_context(work, request),
             "is_work": True,
             "is_hub": False,
         },
@@ -179,6 +196,7 @@ def render_hub_html(hub: Hub, request: Request) -> Response:
             "read_as_stored": resource is not None and resource.read_as_stored,
             "sidebar": sidebar_sections,
             "resource_uri": hub.uri,
+            **record_search_context(hub, request),
             "is_work": False,
             "is_hub": True,
         },

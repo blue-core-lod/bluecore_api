@@ -10,7 +10,8 @@ from bluecore_models.models import Hub, Instance, OtherResource, Work
 from bluecore_models.namespaces import MADS
 from rdflib import Graph, URIRef
 from rdflib.namespace import RDFS
-from sqlalchemy.orm import object_session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, object_session
 
 from bluecore_api.app.utils.jsonld import load_jsonld_from_model
 from bluecore_api.app.views import nodes
@@ -39,15 +40,31 @@ def build_label_map(resource: Hub | Instance | Work) -> dict[str, str]:
     cited: set[str] = set()
     nodes.referenced_uris(resource.data, cited)
     cited.discard(resource.uri)
-    if cited and session is not None:
-        for other in (
-            session.query(OtherResource).where(OtherResource.uri.in_(cited)).all()
-        ):
-            try:
-                graph += load_jsonld_from_model(other.data)
-            except Exception:
-                logger.exception("Failed to load OtherResource %s", other.uri)
-                continue
+    if session is not None:
+        _load_cited_terms(graph, session, cited)
+    return _graph_labels(graph)
+
+
+def labels_for_uris(session: Session, cited: set[str]) -> dict[str, str]:
+    """Resolve cited vocabulary for a whole search page in one lookup."""
+    graph = Graph()
+    _load_cited_terms(graph, session, cited)
+    return _graph_labels(graph)
+
+
+def _load_cited_terms(graph: Graph, session: Session, cited: set[str]) -> None:
+    if not cited:
+        return
+    for other in session.scalars(
+        select(OtherResource).where(OtherResource.uri.in_(cited))
+    ):
+        try:
+            graph += load_jsonld_from_model(other.data)
+        except Exception:
+            logger.exception("Failed to load OtherResource %s", other.uri)
+
+
+def _graph_labels(graph: Graph) -> dict[str, str]:
     label_map: dict[str, str] = {}
     for subject in set(graph.subjects()):
         if not isinstance(subject, URIRef):

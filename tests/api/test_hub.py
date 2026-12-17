@@ -623,13 +623,13 @@ def test_get_hub_html_still_lists_a_work_it_does_not_name(client, db_session):
 
 
 def test_get_hub_html_cannot_load_to_marva(client, db_session):
-    """Marva loads Instances; a Hub gets the same disabled link a Work does."""
+    """Marva loads Instances; a Hub displays a disabled button."""
     add_view_hub(db_session)
 
     response = client.get(f"/hubs/{hub_view_uuid}", headers={"Accept": "text/html"})
 
     page = response.text
-    assert "Marva loads Instances, not Hubs." in page
+    assert 'class="bc-record-action" disabled>Load in Marva</button>' in page
     assert f"?resource={hub_view_uri}" not in page
 
 
@@ -768,7 +768,7 @@ def _field_blocks(page: str) -> dict[str, str]:
 def test_get_hub_html_dashes_only_where_there_is_a_list(client, db_session):
     """The count is the whole rule -- any field with more than one value is
     dashed. The fixture Hub has Type and Note with two values each, and
-    Identified by, Place of Origin, Title, Contribution and Genre Form with one
+    Identified by, Place of Origin, Contribution and Genre Form with one
     apiece."""
     uuid_ = add_unattached_hub(db_session)
 
@@ -784,7 +784,6 @@ def test_get_hub_html_dashes_only_where_there_is_a_list(client, db_session):
     for label in (
         "Identified by",
         "Place of Origin",
-        "Title",
         "Contribution",
         "Genre Form",
     ):

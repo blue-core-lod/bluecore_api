@@ -1,0 +1,21 @@
+<div class="bc-record-actions" role="group" aria-label="Blue Core actions">
+    {% if exportable %}
+        <a class="bc-record-action" href="{{ MARVA_BASE_URL }}?resource={{ resource_uri|urlencode }}"
+           target="_blank" rel="noopener">Load in Marva</a>
+    {% else %}
+        <button type="button" class="bc-record-action" disabled>Load in Marva</button>
+    {% endif %}
+    <a class="bc-record-action" href="{{ SINOPIA_BASE_URL }}?resource={{ resource_uri|urlencode }}">Load in Sinopia</a>
+    <button type="button" class="bc-record-action bc-record-export"
+            {% if exportable %}
+                id="bc-export"
+                data-instance-uri="{{ resource_uri }}"
+                data-export-url="{{ request.url_for('export_to_lsp').path }}"
+                data-keycloak-url="{{ KEYCLOAK_EXTERNAL_URL }}"
+                data-keycloak-realm="bluecore"
+                data-keycloak-client-id="{{ KEYCLOAK_CLIENT_ID }}"
+            {% else %}disabled{% endif %}>Export to catalog</button>
+    {% if not exportable %}
+        <p class="bc-note">Only Instances can be exported. Open an Instance to load it in Marva or export it.</p>
+    {% endif %}
+</div>
