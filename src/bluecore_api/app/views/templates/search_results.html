@@ -53,7 +53,7 @@
 {% if landing %}
     <section class="bc-recent-searches" aria-labelledby="recent-searches">
         <h2 id="recent-searches">Recent searches</h2>
-        {% for type, heading in (("works", "Works"), ("instances", "Instances")) %}
+        {% for type, heading in (("works", "Works"), ("instances", "Instances"), ("hubs", "Hubs")) %}
             <section aria-labelledby="recent-{{ type }}">
                 <h3 id="recent-{{ type }}">{{ heading }}</h3>
                 <p class="bc-muted">No recent searches.</p>

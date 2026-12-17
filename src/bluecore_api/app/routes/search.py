@@ -363,6 +363,15 @@ def search(
     }
 
 
+@endpoints.get("/search/auth", response_class=HTMLResponse, include_in_schema=False)
+def search_login(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "search_login.html",
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+
+
 @endpoints.get("/search", response_class=HTMLResponse, include_in_schema=False)
 def search_html(
     request: Request,
