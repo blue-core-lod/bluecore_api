@@ -10,13 +10,12 @@
     <title>{% block page_title %}{{ title }}{% endblock %} · Blue Core</title>
     <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/bluecore.css').path }}">
     <script src="{{ HEADER_FOOTER_SCRIPT }}"></script>
-    <script src="{{ request.url_for('static_files', path='js/search-session.js').path }}" defer></script>
+    {% include "_search_session_script.html" %}
     <script src="{{ request.url_for('static_files', path='js/search.js').path }}" defer></script>
     {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <bluecore-header app-name="SEARCH" current-app="search"
-                 data-keycloak-client-id="{{ KEYCLOAK_CLIENT_ID }}"
                  {% if SEARCH_LOGOUT_URL %}data-logout-url="{{ SEARCH_LOGOUT_URL }}"{% endif %}></bluecore-header>
 <div class="bc-page">
     {% block search_form %}

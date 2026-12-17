@@ -1,14 +1,15 @@
 "use strict";
 
 (() => {
-  const header = document.querySelector("bluecore-header");
-  const clientId = header.dataset.keycloakClientId;
+  const { clientId, searchPath, loginPath } = document.currentScript.dataset;
   if (!clientId || !window.crypto?.subtle) return;
 
   // Use the same-origin Keycloak endpoint and the redirect URI registered for
   // the homepage's silent check. Fetch follows it without leaving Search.
   const oidc = "/keycloak/realms/bluecore/protocol/openid-connect";
   const redirect = new URL("/sinopia/", window.location.origin);
+  const loginCallback = new URL(loginPath, window.location.origin);
+  const loginStorageKey = "bluecore.searchLogin";
   const fetchOptions = { credentials: "same-origin", cache: "no-store" };
   let idToken = null;
   let check = null;
@@ -19,24 +20,28 @@
     ).join("");
   }
 
-  async function sessionToken(signal) {
-    const verifier = randomString();
-    const state = randomString();
+  async function authorizationUrl(redirectUri, { verifier, state }, silent = false) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
     const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
       .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    const options = { ...fetchOptions, signal };
     const auth = new URLSearchParams({
       client_id: clientId,
-      redirect_uri: redirect.href,
+      redirect_uri: redirectUri,
       response_type: "code",
       scope: "openid",
-      prompt: "none",
       state,
       code_challenge: challenge,
       code_challenge_method: "S256",
     });
-    const response = await fetch(`${oidc}/auth?${auth}`, options);
+    if (silent) auth.set("prompt", "none");
+    return `${oidc}/auth?${auth}`;
+  }
+
+  async function sessionToken(signal) {
+    const verifier = randomString();
+    const state = randomString();
+    const url = await authorizationUrl(redirect.href, { verifier, state }, true);
+    const response = await fetch(url, { ...fetchOptions, signal });
     const callback = new URL(response.url);
     if (callback.origin !== redirect.origin || callback.pathname !== redirect.pathname ||
         callback.searchParams.get("state") !== state) {
@@ -48,12 +53,17 @@
       throw new Error("Keycloak could not check the session");
     }
 
+    return exchangeCode(code, verifier, redirect.href, signal);
+  }
+
+  async function exchangeCode(code, verifier, redirectUri, signal) {
     const tokenResponse = await fetch(`${oidc}/token`, {
-      ...options,
+      ...fetchOptions,
+      signal,
       method: "POST",
       body: new URLSearchParams({
         client_id: clientId,
-        redirect_uri: redirect.href,
+        redirect_uri: redirectUri,
         grant_type: "authorization_code",
         code,
         code_verifier: verifier,
@@ -65,6 +75,54 @@
     return token;
   }
 
+  function searchReturnUrl(value) {
+    const url = new URL(value || searchPath, window.location.origin);
+    return url.origin === window.location.origin && url.pathname === searchPath
+      ? url.href
+      : new URL(searchPath, window.location.origin).href;
+  }
+
+  async function handleLogin() {
+    const params = new URLSearchParams(window.location.search);
+    const status = document.getElementById("search-login-status");
+    const back = document.getElementById("search-login-return");
+    history.replaceState(null, "", loginPath);
+    try {
+      if (params.has("login")) {
+        back.href = searchReturnUrl(params.get("return"));
+        const transaction = {
+          verifier: randomString(), state: randomString(), returnTo: back.href,
+        };
+        const url = await authorizationUrl(loginCallback.href, transaction);
+        sessionStorage.setItem(loginStorageKey, JSON.stringify(transaction));
+        window.location.replace(url);
+        return;
+      }
+
+      const transaction = JSON.parse(sessionStorage.getItem(loginStorageKey));
+      if (!transaction || transaction.state !== params.get("state")) {
+        status.textContent = "This sign-in request has expired.";
+        return;
+      }
+
+      sessionStorage.removeItem(loginStorageKey);
+      back.href = searchReturnUrl(transaction.returnTo);
+      const code = params.get("code");
+      if (!code || params.has("error")) throw new Error("Keycloak could not complete sign-in");
+      await exchangeCode(code, transaction.verifier, loginCallback.href, AbortSignal.timeout(8000));
+      window.location.replace(back.href);
+    } catch {
+      status.textContent = "Couldn’t sign in. Return to Search and try again.";
+    }
+  }
+
+  if (window.location.pathname === loginPath) {
+    handleLogin();
+    return;
+  }
+
+  const header = document.querySelector("bluecore-header");
+
   async function refreshSession() {
     check?.abort();
     const controller = new AbortController();
@@ -75,6 +133,10 @@
       if (!controller.signal.aborted) {
         idToken = token;
         header.toggleAttribute("logout", Boolean(token));
+        if (!token && window.location.pathname === searchPath) {
+          const params = new URLSearchParams({ login: "", return: window.location.href });
+          header.setAttribute("login-href", `${loginPath}?${params}`);
+        }
       }
     } catch {
       // An unavailable session check leaves Search usable as a public page.
@@ -116,6 +178,7 @@
     check = null;
     idToken = null;
     header.removeAttribute("logout");
+    header.removeAttribute("login-href");
   });
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) refreshSession();
