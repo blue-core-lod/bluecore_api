@@ -1,0 +1,4 @@
+<script defer src="{{ request.url_for('static_files', path='js/search-session.js').path }}"
+        data-search-path="{{ request.url_for('search_html').path }}"
+        data-login-path="{{ request.url_for('search_login').path }}"
+        data-client-id="{{ KEYCLOAK_CLIENT_ID }}"></script>
