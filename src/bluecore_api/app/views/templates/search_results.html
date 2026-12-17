@@ -3,75 +3,144 @@
 {####################################################################}
 
 {% extends "base.html" %}
+{% from "_fields.html" import render_value %}
 
-{% block page_title %}Search results{% endblock %}
+{% block page_title %}{{ "Search" if landing else "Search results" }}{% endblock %}
 
-{####  Result List Section  ####}
-{% macro result_list(items) -%}
-    <ul class="bc-results">
-        {% for r in items %}
-            <li><a href="{{ r.uri }}">{{ r.title }}</a></li>
-        {% endfor %}
-    </ul>
-{%- endmacro %}
+{% block body_class %}bc-search-page{% if not landing %} bc-search-results-page{% endif %}{% endblock %}
 
-{####  Content Block Section  ####}
-{% block content %}
-    <h1 class="bc-doctype">Search results</h1>
-    <div class="top-pagination">
-        {####  Number of results ####}
-        <p class="bc-muted bc-result-num">
-            {{ total }} result{{ '' if total == 1 else 's' }}{% if search_q %} for &ldquo;{{ search_q }}&rdquo;{% endif %}
-        </p>
+{% block head %}
+    <link rel="stylesheet" href="{{ request.url_for('static_files', path='css/search.css').path }}?v={{ static_asset_version('css/search.css') }}">
+{% endblock %}
 
-        {####  Pagination buttons ####}
-        {% if pagination.prev_url or pagination.next_url %}
-            <nav class="bc-pager" aria-label="Search results pages">
-                {% if pagination.prev_url %}
-                    <a class="bc-pager-link" href="{{ pagination.prev_url }}">&larr; Previous</a>
-                {% else %}
-                    <span class="bc-pager-link bc-pager-disabled">&larr; Previous</span>
-                {% endif %}
-                <span class="bc-pager-status">{{ pagination.start }}&ndash;{{ pagination.end }} of {{ pagination.total }}</span>
-                {% if pagination.next_url %}
-                    <a class="bc-pager-link" href="{{ pagination.next_url }}">Next &rarr;</a>
-                {% else %}
-                    <span class="bc-pager-link bc-pager-disabled">Next &rarr;</span>
-                {% endif %}
-            </nav>
-        {% endif %}
+{% block search_form %}
+    <div class="bc-search-hero">
+        {% if landing %}<h1>Search Blue Core</h1>{% endif %}
+        {% with full_search_form = true %}
+            {% include "_search_form.html" %}
+        {% endwith %}
     </div>
+{% endblock %}
 
-    {####  Search Results in list ####}
-    {% if groups is not none %}
-        {% for g in groups %}
-            <section class="bc-results-group">
-                <h2 class="bc-results-heading">{{ g.label }}</h2>
-                {{ result_list(g.results) }}
-            </section>
-        {% else %}
-            <p class="bc-muted">No results.</p>
-        {% endfor %}
-    {% elif results %}
-        {{ result_list(results) }}
-    {% else %}
-        <p class="bc-muted">No results.</p>
-    {% endif %}
-
-    {####  Bottom Pagination buttons ####}
-    {% if pagination.prev_url or pagination.next_url %}
-        <nav class="bc-pager" aria-label="Search results pages">
+{% macro pager(label) %}
+    {% if pagination.pages|length > 1 or pagination.prev_url %}
+        <nav class="bc-pager" aria-label="{{ label }}">
             {% if pagination.prev_url %}
-                <a class="bc-pager-link" href="{{ pagination.prev_url }}">&larr; Previous</a>
+                <a href="{{ pagination.prev_url }}" rel="prev">&lt; Previous</a>
             {% else %}
-                <span class="bc-pager-link bc-pager-disabled">&larr; Previous</span>
+                <span class="bc-pager-disabled">&lt; Previous</span>
             {% endif %}
-            <span class="bc-pager-status">{{ pagination.start }}&ndash;{{ pagination.end }} of {{ pagination.total }}</span>
+            {% for number, url in pagination.pages %}
+                {% if not loop.first and number > pagination.pages[loop.index0 - 1][0] + 1 %}
+                    <span aria-hidden="true">…</span>
+                {% endif %}
+                {% if number == pagination.current %}
+                    <span class="bc-pager-current" aria-current="page" aria-label="Page {{ number }}">{{ number }}</span>
+                {% else %}
+                    <a href="{{ url }}" aria-label="Page {{ number }}">{{ number }}</a>
+                {% endif %}
+            {% endfor %}
             {% if pagination.next_url %}
-                <a class="bc-pager-link" href="{{ pagination.next_url }}">Next &rarr;</a>
+                <a href="{{ pagination.next_url }}" rel="next">Next &gt;</a>
             {% else %}
-                <span class="bc-pager-link bc-pager-disabled">Next &rarr;</span>
+                <span class="bc-pager-disabled">Next &gt;</span>
             {% endif %}
         </nav>
     {% endif %}
+{% endmacro %}
+
+{% block content %}
+{% if landing %}
+    <section class="bc-recent-searches" aria-labelledby="recent-searches">
+        <h2 id="recent-searches">Recent searches</h2>
+        {% for type, heading in (("works", "Works"), ("instances", "Instances"), ("hubs", "Hubs")) %}
+            <section aria-labelledby="recent-{{ type }}">
+                <h3 id="recent-{{ type }}">{{ heading }}</h3>
+                <p class="bc-muted">No recent searches.</p>
+                <ul class="bc-results" data-recent-type="{{ type }}" hidden></ul>
+            </section>
+        {% endfor %}
+    </section>
+{% else %}
+    {% if remember_search %}<div data-remember-search hidden></div>{% endif %}
+    <h1 class="bc-doctype">Search Results ({{ "{:,}".format(total) }})</h1>
+    <div class="bc-results-toolbar">
+        {{ pager("Search results pages, top") }}
+        <form class="bc-results-options" action="{{ request.url_for('search_html').path }}" method="get">
+            <input type="hidden" name="q" value="{{ search_q }}">
+            <input type="hidden" name="type" value="{{ search_type }}">
+            <input type="hidden" name="scope" value="{{ search_scope }}">
+            <select name="sort" aria-label="Sort results">
+                <option value="relevance"{% if sort == "relevance" %} selected{% endif %}>Sort by relevance</option>
+                <option value="newest"{% if sort == "newest" %} selected{% endif %}>Sort by newest</option>
+                <option value="oldest"{% if sort == "oldest" %} selected{% endif %}>Sort by oldest</option>
+            </select>
+            {% set page_sizes = [10, 20, 50, 100] %}
+            {% if limit not in page_sizes %}{% set page_sizes = ([limit] + page_sizes)|sort %}{% endif %}
+            <select name="limit" aria-label="Results per page">
+                {% for size in page_sizes %}
+                    <option value="{{ size }}"{% if size == limit %} selected{% endif %}>{{ size }} per page</option>
+                {% endfor %}
+            </select>
+            <button type="submit" data-apply-results>Apply</button>
+        </form>
+    </div>
+
+    {% if results %}
+        <div class="bc-results-actions" id="result-actions">
+            <a href="{{ expand_url }}#result-actions" data-expand-results>Expand all</a>
+            <span aria-hidden="true">|</span>
+            <a href="{{ collapse_url }}#result-actions" data-collapse-results>Collapse all</a>
+        </div>
+        <ol class="bc-result-list" start="{{ offset + 1 }}" role="list">
+            {% for result in results %}
+                <li>
+                    {% if result.uri %}
+                        <a class="bc-result-title" href="{{ result.uri }}">
+                    {% else %}
+                        <div class="bc-result-title">
+                    {% endif %}
+                        <span class="bc-result-number" aria-hidden="true">{{ offset + loop.index }}.</span>
+                        <span>{{ result.title }}</span>
+                    {% if result.uri %}</a>{% else %}</div>{% endif %}
+                    {% if result.fields %}
+                        <details class="bc-result"{% if expanded %} open{% endif %}>
+                            <summary aria-label="Preview for {{ result.title }}"></summary>
+                            <div class="bc-result-preview">
+                                <dl class="bc-result-fields">
+                                    {% for field in result.fields %}
+                                        <div>
+                                            <dt>{{ field.label }}</dt>
+                                            <dd>
+                                                {% if field['values']|length > 1 %}
+                                                    <ul>
+                                                        {% for value in field['values'] %}
+                                                            <li>{{ render_value(value) }}</li>
+                                                        {% endfor %}
+                                                    </ul>
+                                                {% else %}
+                                                    {{ render_value(field['values'][0]) }}
+                                                {% endif %}
+                                            </dd>
+                                        </div>
+                                    {% endfor %}
+                                </dl>
+                            </div>
+                        </details>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% elif total %}
+        <p class="bc-results-empty">No results on this page.</p>
+    {% else %}
+        <p class="bc-results-empty">No results found.</p>
+    {% endif %}
+
+    {% if pagination.pages|length > 1 or pagination.prev_url %}
+        <div class="bc-results-bottom">
+            {{ pager("Search results pages, bottom") }}
+        </div>
+    {% endif %}
+{% endif %}
 {% endblock %}

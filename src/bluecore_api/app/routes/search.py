@@ -1,16 +1,14 @@
 import os
 import re
 import unicodedata
+from math import ceil
 from typing import Literal
 from urllib.parse import urlencode
 
 from bluecore_models.models import (
-    Hub,
-    Instance,
     OtherResource,
     Profile,
     ResourceBase,
-    Work,
 )
 from bluecore_models.utils.search import normalize_symbols
 from fastapi import APIRouter, Depends, Query, Request
@@ -20,10 +18,10 @@ from sqlalchemy.orm import Session, noload
 
 from bluecore_api.app.utils.jsonld import with_context
 from bluecore_api.app.utils.profile_versions import with_version_uri
-from bluecore_api.app.views.search_display import (
-    resource_title,
-)
+from bluecore_api.app.views import nodes
+from bluecore_api.app.views.search_display import result_preview
 from bluecore_api.app.views.templating import templates
+from bluecore_api.app.views.vocabulary import labels_for_uris
 from bluecore_api.constants import (
     DEFAULT_SEARCH_PAGE_LENGTH,
     SearchScope,
@@ -185,15 +183,6 @@ def get_types(type: SearchType) -> list[SearchType]:
         # fastapi should throw an error if the type is not recognized SearchType before getting here
         return [type]
 
-
-# (model, heading) in the order the groups appear on the results page. A search
-# for a single type only ever matches one of them, so this drives both the "all"
-# search's grouping and the one labeled group a single-type search shows.
-SEARCH_GROUPS: list[tuple[type[ResourceBase], str]] = [
-    (Work, "Works"),
-    (Instance, "Instances"),
-    (Hub, "Hubs"),
-]
 
 # Each scope points directly to its indexed model column. Any future scopes
 # only needs another enum value, indexed column, and entry here.
@@ -374,75 +363,109 @@ def search(
     }
 
 
+@endpoints.get("/search/auth", response_class=HTMLResponse, include_in_schema=False)
+def search_login(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "search_login.html",
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+
+
 @endpoints.get("/search", response_class=HTMLResponse, include_in_schema=False)
 def search_html(
     request: Request,
     db: Session = Depends(get_db),
     limit: int = Query(DEFAULT_SEARCH_PAGE_LENGTH, ge=0, le=100),
-    offset: int = 0,
+    offset: int = Query(0, ge=0),
     q: str = "",
     type: SearchType = SearchType.ALL,
     scope: SearchScope = SearchScope.ALL,
+    sort: Literal["relevance", "newest", "oldest"] = "relevance",
+    expand: Literal["all"] | None = None,
 ) -> HTMLResponse:
-    """Public, HTML search for BIBFRAME Works, Instances and Hubs.
+    """Public HTML search, distinct from JSON GET /search/."""
+    context = {
+        "search_q": q,
+        "search_type": str(type),
+        "search_scope": str(scope),
+    }
+    if not q.strip():
+        return templates.TemplateResponse(
+            request, "search_results.html", {**context, "landing": True}
+        )
 
-    Backs the header search box (the form posts here, distinct from the
-    JSON `GET /search/`) and renders the ``search_results.html`` template.
-    """
     stmt = select(ResourceBase).where(ResourceBase.type.in_(get_types(type)))
     stmt, has_search_query = apply_resource_search(stmt, q, scope)
-    total = db.scalar(create_count_query(stmt)) or 0
-    results = db.execute(stmt.offset(offset).limit(limit)).scalars().all()
+    if sort != "relevance":
+        date_order = (
+            ResourceBase.created_at.desc()
+            if sort == "newest"
+            else ResourceBase.created_at.asc()
+        )
+        stmt = stmt.order_by(None).order_by(date_order.nulls_last(), ResourceBase.id)
+
+    total = (db.scalar(create_count_query(stmt)) or 0) if has_search_query else 0
+    results = (
+        db.execute(stmt.offset(offset).limit(limit)).scalars().all()
+        if total and limit
+        else []
+    )
+    cited: set[str] = set()
     for result in results:
         with_context(result.data)
+        nodes.referenced_uris(result.data, cited)
+    cited.difference_update(record.uri for record in results)
+    label_map = labels_for_uris(db, cited)
 
-    def item(resource: ResourceBase) -> dict[str, str]:
-        return {
-            "uri": resource.uri,
-            "title": resource_title(resource),
-        }
+    # url_for includes the deployment's root path (e.g. /api).
+    base = request.url_for("search_html").path
 
-    # Results are grouped under a labeled heading (see SEARCH_GROUPS). For an
-    # "all" search, Works, Instances and Hubs each get their own group; a
-    # single-type search shows just that one labeled group.
-    groups: list[dict] = []
-    for model, label in SEARCH_GROUPS:
-        matched = [item(r) for r in results if isinstance(r, model)]
-        if matched:
-            groups.append({"label": label, "results": matched})
-
-    # Build pagination URLs from the request's root_path-aware route URL so they
-    # resolve correctly behind the reverse proxy (e.g. /api/search) and when the
-    # API is served standalone at the root.
-    base = str(request.url_for("search_html"))
-
-    def page_url(new_offset: int) -> str:
-        params: dict[str, str | int] = {
-            **search_params(q, type, scope, has_search_query),
+    def page_url(new_offset: int, *, expand_all: bool = False) -> str:
+        params = {
+            "q": q,
+            "type": str(type),
+            "scope": str(scope),
+            "sort": sort,
             "limit": limit,
             "offset": new_offset,
         }
+        if expand_all:
+            params["expand"] = "all"
         return f"{base}?{urlencode(params)}"
 
+    page_count = ceil(total / limit) if limit else 0
+    current_page = offset // limit + 1 if limit else 1
+    nearby_pages = range(
+        max(1, current_page - 2), min(page_count, current_page + 2) + 1
+    )
+    page_numbers = sorted({1, page_count, *nearby_pages}) if page_count else []
     pagination = {
-        "start": offset + 1 if total else 0,
-        "end": offset + len(results),
-        "total": total,
-        "prev_url": page_url(max(offset - limit, 0)) if offset > 0 else None,
-        "next_url": page_url(offset + limit) if offset + len(results) < total else None,
+        "current": current_page,
+        "pages": [(number, page_url((number - 1) * limit)) for number in page_numbers],
+        "prev_url": page_url(min(max(0, offset - limit), (page_count - 1) * limit))
+        if page_count and offset
+        else None,
+        "next_url": page_url(offset + limit)
+        if limit and offset + limit < total
+        else None,
     }
 
     return templates.TemplateResponse(
         request,
         "search_results.html",
         {
-            "search_q": q,
-            "search_type": str(type),
-            "search_scope": str(scope),
+            **context,
+            "remember_search": offset == 0 and has_search_query,
             "total": total,
-            "groups": groups,
-            "results": None,
+            "results": [result_preview(record, label_map) for record in results],
+            "sort": sort,
+            "limit": limit,
+            "offset": offset,
             "pagination": pagination,
+            "expanded": expand == "all",
+            "expand_url": page_url(offset, expand_all=True),
+            "collapse_url": page_url(offset),
         },
     )
 

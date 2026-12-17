@@ -6,7 +6,7 @@ it holds a model rather than an untyped dict.
 
 import logging
 
-from bluecore_models.models import Hub, Instance, Work
+from bluecore_models.models import Hub, Instance, ResourceBase, Work
 from bluecore_models.utils.graph import framed_for_storage
 from pydantic import ValidationError
 from pyld.jsonld import JsonLdError
@@ -25,7 +25,7 @@ MODELS: dict[type, type[bibframe.Resource]] = {
 }
 
 
-def as_model(record: Hub | Instance | Work) -> bibframe.Resource | None:
+def as_model(record: ResourceBase) -> bibframe.Resource | None:
     """The record as a Work, Instance or Hub, or None if it is not one these
     read; see `read`."""
     model = MODELS.get(type(record))
