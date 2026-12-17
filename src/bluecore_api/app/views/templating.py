@@ -22,6 +22,7 @@ KEYCLOAK_CLIENT_ID = os.environ.get("API_KEYCLOAK_CLIENT_ID", "bluecore_api")
 HEADER_FOOTER_SCRIPT = os.environ.get(
     "BLUECORE_HEADER_FOOTER_SCRIPT", "/assets/bluecore/bluecore-header-footer.js"
 )
+SEARCH_LOGOUT_URL = os.environ.get("BLUECORE_SEARCH_LOGOUT_URL", "")
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
@@ -40,3 +41,4 @@ templates.env.globals["SINOPIA_BASE_URL"] = SINOPIA_BASE_URL  # ty: ignore[inval
 templates.env.globals["KEYCLOAK_EXTERNAL_URL"] = KEYCLOAK_EXTERNAL_URL  # ty: ignore[invalid-assignment]
 templates.env.globals["KEYCLOAK_CLIENT_ID"] = KEYCLOAK_CLIENT_ID  # ty: ignore[invalid-assignment]
 templates.env.globals["HEADER_FOOTER_SCRIPT"] = HEADER_FOOTER_SCRIPT  # ty: ignore[invalid-assignment]
+templates.env.globals["SEARCH_LOGOUT_URL"] = SEARCH_LOGOUT_URL  # ty: ignore[invalid-assignment]
