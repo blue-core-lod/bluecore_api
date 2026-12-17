@@ -5,7 +5,7 @@ const resourceType = searchForm.elements.namedItem("type");
 const scope = searchForm.elements.namedItem("scope");
 const query = searchForm.elements.namedItem("q");
 const storageKey = "bluecore.recentSearches";
-const searchableTypes = ["all", "works", "instances"];
+const searchableTypes = Array.from(resourceType.options, (option) => option.value);
 const scopes = Array.from(scope.options, (option) => option.value);
 const perSection = 10;
 
