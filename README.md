@@ -2,6 +2,9 @@
 
 Blue Core API is a REST API for managing Blue Core resources and workflows using PostgreSQL and Airflow platforms. The application relies on Keycloak and Airflow services. To understand the production deployment of Blue Core API you'll want to look at the [Terraform](https://github.com/blue-core-lod/terraform) repository.
 
+Dependency updates Github Actions are run on Sundays that generates a PR needing manual approval 
+that is done on Mondays immediately followed by deployment to the three Blue Core environments.
+
 Read on for instructions about how to develop this codebase.
 
 ## 🧰 Prerequisites
