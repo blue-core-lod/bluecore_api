@@ -1,0 +1,252 @@
+.bc-search-page {
+  --bc-search-blue: #003caf;
+  --bc-search-content-width: min(76%, 1000px);
+  --bc-search-rule: #ababa9;
+  height: auto;
+  min-height: 100%;
+  background: #fff;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.bc-search-page bluecore-footer {
+  position: static;
+  z-index: auto;
+}
+
+.bc-search-page .bc-page {
+  width: 100%;
+  border: 0;
+  font-size: 15px;
+}
+
+.bc-search-hero {
+  width: var(--bc-search-content-width);
+  margin: 0 auto;
+  padding-top: clamp(32px, 4.5vw, 64px);
+}
+
+.bc-search-hero h1 {
+  margin: 0 0 20px;
+  color: #000;
+  font-size: clamp(30px, 3vw, 40px);
+  font-weight: 300;
+}
+
+.bc-search-results-page .bc-search-hero {
+  width: 100%;
+  padding: 14px 0;
+  background: #f0f4f7;
+}
+
+.bc-search-hero .bc-search {
+  --bc-search-inline-padding: 8px;
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  position: static;
+  width: 100%;
+  height: auto;
+  gap: 0;
+  padding: 6px var(--bc-search-inline-padding);
+  border: 1px solid var(--bc-search-rule);
+  border-radius: 2px;
+  background: #fff;
+}
+
+.bc-search-results-page .bc-search-hero .bc-search {
+  width: var(--bc-search-content-width);
+  margin: 0 auto;
+}
+
+.bc-search-icon {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  margin: 0 12px 3px 0;
+  border: 2.5px solid #585754;
+  border-radius: 50%;
+}
+
+.bc-search-icon::after {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: calc(100% - 1px);
+  width: 9px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #585754;
+  transform: rotate(45deg);
+  transform-origin: left center;
+  content: "";
+}
+
+.bc-search-hero .bc-search :is(select, input[type="search"], button) {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  font: 400 14px/20px "Source Sans 3", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.bc-search-hero .bc-search select {
+  appearance: none;
+  padding: 0 24px 0 8px;
+  color: #2e2d29;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--bc-search-blue) 50%) right 12px center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--bc-search-blue) 50%, transparent 50%) right 7px center / 5px 5px no-repeat;
+}
+
+@media (forced-colors: active) {
+  .bc-search-hero .bc-search select {
+    appearance: auto;
+    background: Field;
+  }
+}
+
+.bc-search-hero .bc-search input[type="search"] {
+  width: calc(100% - var(--bc-search-inline-padding));
+  border-left: 1px solid var(--bc-search-rule);
+  padding: 0 12px;
+}
+
+.bc-search-hero .bc-search input::placeholder {
+  color: #6d6c69;
+  font-style: italic;
+}
+
+.bc-search-hero .bc-search button {
+  position: static;
+  margin: 0;
+  clip: auto;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: var(--bc-search-blue);
+  color: #fff;
+  cursor: pointer;
+}
+
+.bc-search-hero .bc-search button:hover {
+  background: #002b80;
+}
+
+.bc-search-page .bc-page :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--bc-search-blue);
+  outline-offset: 2px;
+}
+
+.bc-search-hero .bc-search input[type="search"]:focus-visible {
+  outline-offset: -2px;
+}
+
+.bc-search-page .bc-layout {
+  width: var(--bc-search-content-width);
+  margin: 0 auto;
+  padding: clamp(28px, 3.5vw, 48px) 0 48px;
+}
+
+.bc-search-page .bc-main {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.bc-recent-searches h2 {
+  margin: 0 0 20px;
+  font-size: 18px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.bc-recent-searches h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.bc-recent-searches section + section {
+  margin-top: 28px;
+}
+
+.bc-recent-searches .bc-results {
+  padding-left: 22px;
+  color: var(--bc-search-blue);
+}
+
+.bc-recent-searches .bc-results li {
+  margin-bottom: 6px;
+  line-height: 1.45;
+}
+
+.bc-recent-searches .bc-results a,
+.bc-search-results-page .bc-results a {
+  color: var(--bc-search-blue);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.bc-recent-searches .bc-results a {
+  font-weight: 300;
+}
+
+.bc-recent-searches .bc-results a:hover,
+.bc-search-results-page .bc-results a:hover {
+  text-decoration-style: solid;
+}
+
+.bc-search-results-page .bc-doctype {
+  margin: 0 0 8px;
+  font-size: 30px;
+  font-weight: 300;
+}
+
+.bc-search-results-page .bc-results {
+  padding: 0;
+  list-style: none;
+}
+
+.bc-search-results-page .bc-results li {
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid #ededeb;
+}
+
+.bc-search-results-page .bc-pager {
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .bc-search-page {
+    --bc-search-content-width: calc(100% - 48px);
+  }
+}
+
+@media (max-width: 640px) {
+  .bc-search-page {
+    --bc-search-content-width: calc(100% - 32px);
+  }
+
+  .bc-search-hero .bc-search {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px var(--bc-search-inline-padding);
+  }
+
+  .bc-search-icon {
+    display: none;
+  }
+
+  .bc-search-hero .bc-search select {
+    grid-column: span 2;
+  }
+
+  .bc-search-hero .bc-search input[type="search"] {
+    grid-column: span 3;
+    width: 100%;
+    border-left: 0;
+    padding-inline: 4px;
+  }
+
+  .bc-search-hero .bc-search :is(select, input[type="search"], button) {
+    height: 44px;
+  }
+}

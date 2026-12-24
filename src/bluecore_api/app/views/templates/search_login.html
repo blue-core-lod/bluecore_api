@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Search login · Blue Core</title>
+    {% include "_search_session_script.html" %}
+</head>
+<body>
+    <main>
+        <p id="search-login-status" role="status">Connecting to Keycloak…</p>
+        <a id="search-login-return" href="{{ request.url_for('search_html').path }}">Return to Search</a>
+    </main>
+</body>
+</html>
