@@ -1,0 +1,34 @@
+<form class="bc-search" action="{{ request.url_for('search_html').path }}" method="get" role="search" aria-label="Search Blue Core">
+    {% if full_search_form %}<span class="bc-search-icon" aria-hidden="true"></span>{% endif %}
+    <select name="type" aria-label="Resource type">
+        <option value="all"{% if not search_type or search_type == 'all' %} selected{% endif %}>
+            BIBFRAME{{ " -" if full_search_form }} All
+        </option>
+        <option value="works"{% if search_type == 'works' %} selected{% endif %}>
+            BIBFRAME Works
+        </option>
+        <option value="instances"{% if search_type == 'instances' %} selected{% endif %}>
+            BIBFRAME Instances
+        </option>
+        <option value="hubs"{% if search_type == 'hubs' %} selected{% endif %}>
+            BIBFRAME Hubs
+        </option>
+    </select>
+    <select name="scope" aria-label="Search scope">
+        <option value="all"{% if not search_scope or search_scope == 'all' %} selected{% endif %}>
+            All fields
+        </option>
+        <option value="title"{% if search_scope == 'title' %} selected{% endif %}>
+            Title
+        </option>
+        <option value="identifier"{% if search_scope == 'identifier' %} selected{% endif %}>
+            Identifier
+        </option>
+    </select>
+    <input type="search" name="q" aria-label="Search Blue Core" value="{{ search_q|default('', true) }}" placeholder="{{ "Search by keyword" if full_search_form else "Start typing…" }}">
+    {% if sort is defined %}
+        <input type="hidden" name="sort" value="{{ sort }}">
+        {% if limit %}<input type="hidden" name="limit" value="{{ limit }}">{% endif %}
+    {% endif %}
+    <button type="submit">Search</button>
+</form>

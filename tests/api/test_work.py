@@ -889,7 +889,8 @@ def test_get_work_html_dashes_every_multi_valued_field(client, db_session):
     add_test_work(db_session)
 
     page = client.get(f"/works/{test_work_uuid}", headers={"Accept": "text/html"}).text
-    fields = dict(re.findall(r"<h2>([^<]+)</h2>(.*?)</div>", page, re.DOTALL))
+    metadata = page.split('<div class="bc-main">', 1)[1]
+    fields = dict(re.findall(r"<h2>([^<]+)</h2>(.*?)</div>", metadata, re.DOTALL))
 
     for label, block in fields.items():
         if label in ("Admin Metadata", "Alternative Formats", "Blue Core Editors"):
@@ -901,7 +902,7 @@ def test_get_work_html_dashes_every_multi_valued_field(client, db_session):
     # the fixture covers both sides of that rule
     assert 'class="bc-bulleted"' in fields["Type"]  # Text, Monograph
     assert 'class="bc-bulleted"' in fields["Subject"]
-    assert 'class="bc-bulleted"' not in fields["Title"]
+    assert '<h1 id="bc-record-title">' in page
 
 
 def test_get_work_html_leaves_admin_metadata_undashed(client, db_session):

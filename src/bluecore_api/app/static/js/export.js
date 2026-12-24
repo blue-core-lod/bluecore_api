@@ -19,7 +19,6 @@ const notify = (message, isError = false) => {
   notice.textContent = message
   notice.classList.toggle("bc-notice-error", isError)
   notice.hidden = false
-  // The notice sits under the sidebar; the button is near the bottom of the page
   notice.scrollIntoView({ behavior: "smooth", block: "start" })
 }
 

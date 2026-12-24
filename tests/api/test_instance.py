@@ -211,6 +211,12 @@ def test_get_instance_html(client, db_session):
     assert 'id="bc-export"' in response.text
     assert f'data-instance-uri="{test_instance_bluecore_uri}"' in response.text
     assert 'data-export-url="/api/export/"' in response.text
+    assert (
+        response.text.index("Load in Marva")
+        < response.text.index("Load in Sinopia")
+        < response.text.index("Export to catalog")
+        < response.text.index("Alternative Formats")
+    )
     # The export notice sits in the right-hand column, beneath the sidebar.
     assert (
         response.text.index('class="bc-side"')
@@ -547,8 +553,8 @@ def test_get_instance_html_dashes_its_list_like_fields(client, db_session):
     fields = dict(re.findall(r"<h2>([^<]+)</h2>(.*?)</div>", page, re.DOTALL))
 
     assert 'class="bc-bulleted"' in fields["Identified by"]
-    for label in ("Title", "Extent"):
-        assert 'class="bc-bulleted"' not in fields[label], label
+    assert 'class="bc-bulleted"' not in fields["Extent"]
+    assert '<h1 id="bc-record-title">' in page
 
 
 def test_get_instance_html_links_a_work_it_names_but_we_do_not_hold(client, db_session):

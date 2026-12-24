@@ -111,8 +111,9 @@ def test_html_search_has_an_identifier_scope(client: TestClient, db_session: Ses
         "/search", params={"q": "lccn:sn85009985", "scope": "identifier"}
     )
     assert response.status_code == 200
-    assert "1 result" in response.text
-    assert uri in response.text
+    assert "Search Results (1)" in response.text
+    uuid = uri.rsplit("/", 1)[-1]
+    assert f'href="/api/works/{uuid}.html?' in response.text
     assert '<option value="identifier" selected>' in response.text
 
 
