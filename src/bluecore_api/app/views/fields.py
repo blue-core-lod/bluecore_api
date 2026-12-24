@@ -484,7 +484,7 @@ def access_point(resource: bibframe.Resource) -> str:
     return joined(resource.aap) or _stated(resource, ("label",)) or title_of(resource)
 
 
-def _field(
+def build_field(
     label: str, key: str, resource: bibframe.Resource, label_map: dict[str, str]
 ) -> dict[str, object] | None:
     """Builds one field -- a heading and its values -- or None if it is empty.
@@ -542,7 +542,7 @@ def build_fields(
     """
     fields: list[dict[str, object]] = []
     for key in field_order:
-        built = _field(_field_label(key), key, resource, label_map)
+        built = build_field(_field_label(key), key, resource, label_map)
         if built:
             fields.append(built)
 
@@ -552,7 +552,7 @@ def build_fields(
         if key not in field_order and key not in NON_FIELD_KEYS
     )
     for key in extra:
-        built = _field(_field_label(key), key, resource, label_map)
+        built = build_field(_field_label(key), key, resource, label_map)
         if built:
             fields.append(built)
 

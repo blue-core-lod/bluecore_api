@@ -1,5 +1,9 @@
 import json
 import pathlib
+import re
+from datetime import datetime, timedelta
+from html import unescape
+from uuid import UUID
 
 import pytest
 from bluecore_models.models import Hub, Instance, Profile, Work
@@ -8,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from bluecore_api.app.routes.search import format_query, search_tsquery
+from bluecore_api.schemas.bibframe import CURRENT_CONTEXT
 
 
 def test_format_query():
@@ -140,8 +145,7 @@ def add_data(db_session: Session):
 
 test_hub_uuid = "62a26d82-4e65-c696-afed-b12d215a35b1"
 test_hub_uri = f"https://bcld.info/hubs/{test_hub_uuid}"
-# A title sharing a distinctive word with the Work fixture, so one "all" search
-# turns up both and the results have to be grouped by kind.
+# A title sharing a distinctive word with the Work fixture so one search finds both.
 test_hub_title = "Chaesaeng enŏji kumae sirijŭ"
 
 
@@ -313,7 +317,7 @@ def test_search_html_can_scope_to_titles(client: TestClient, db_session: Session
     response = client.get("/search", params={"q": "variantscope", "scope": "title"})
 
     assert response.status_code == 200
-    assert "1 result" in response.text
+    assert "Search Results (1)" in response.text
     assert '<select name="scope" aria-label="Search scope">' in response.text
     assert '<option value="title" selected>' in response.text
 
@@ -331,9 +335,11 @@ def test_search_html(client: TestClient, db_session: Session):
     response = client.get("/search", params={"q": "kumae chedo mit"})
     assert response.status_code == 200
     assert response.headers["Content-Type"].startswith("text/html")
-    assert "Search results" in response.text
-    # The single matching Work is grouped and linked to its dereferenceable URL.
-    assert "1 result" in response.text
+    assert re.search(
+        r'<script src="[^"]*/static/js/search\.js\?v=\d+" defer>', response.text
+    )
+    # The single matching Work links to its dereferenceable URL.
+    assert "Search Results (1)" in response.text
     assert test_work_bluecore_uri in response.text
 
 
@@ -440,24 +446,62 @@ def test_search_all_includes_hubs(client: TestClient, db_session: Session):
     }
 
 
-def test_search_html_groups_hubs_separately(client: TestClient, db_session: Session):
-    add_data(db_session)
-    add_hub(db_session)
-
-    response = client.get("/search", params={"q": "kumae"})
-
-    assert response.status_code == 200
-    page = response.text
-    assert "2 results" in page
-    # each kind under its own heading, Works before Hubs
-    assert page.index(">Works<") < page.index(">Hubs<")
-    assert f'href="{test_work_bluecore_uri}"' in page
-    assert f'href="{test_hub_uri}"' in page
-
-
-def test_search_html_hubs_only_still_gets_a_heading(
+def test_search_html_sorts_across_types_before_paginating(
     client: TestClient, db_session: Session
 ):
+    start = datetime(2020, 1, 1)
+    uris = []
+    for index in range(12):
+        record_type = Work if index % 2 == 0 else Hub
+        uuid = UUID(int=index + 100)
+        uri = f"https://bcld.info/{'works' if record_type is Work else 'hubs'}/{uuid}"
+        uris.append(uri)
+        db_session.add(
+            record_type(
+                uuid=uuid,
+                uri=uri,
+                created_at=start + timedelta(days=index),
+                data={
+                    "@context": CURRENT_CONTEXT,
+                    "@id": uri,
+                    "title": [{"@type": "Title", "mainTitle": f"pageorder {index}"}],
+                },
+            )
+        )
+    db_session.commit()
+
+    response = client.get(
+        "/search",
+        params={"q": "pageorder", "sort": "newest", "limit": 10, "scope": "title"},
+    )
+    assert response.status_code == 200
+    page = response.text
+    assert "Search Results (12)" in page
+    assert page.count('<details class="bc-result">') == 10
+    assert (
+        re.findall(r'href="(https://bcld.info/(?:works|hubs)/[^"]+)"', page)
+        == uris[:1:-1]
+    )
+    next_links = re.findall(r'<a href="([^"]+)" rel="next">', page)
+    assert len(next_links) == 2
+    assert next_links[0] == next_links[1]
+    next_page = client.get(unescape(next_links[0])).text
+    assert 'start="11"' in next_page
+    assert (
+        re.findall(r'href="(https://bcld.info/(?:works|hubs)/[^"]+)"', next_page)
+        == uris[1::-1]
+    )
+
+    oldest = client.get(
+        "/search", params={"q": "pageorder", "sort": "oldest", "limit": 10}
+    )
+    assert (
+        re.findall(r'href="(https://bcld.info/(?:works|hubs)/[^"]+)"', oldest.text)
+        == uris[:10]
+    )
+
+
+def test_search_html_filters_hubs(client: TestClient, db_session: Session):
     add_data(db_session)
     add_hub(db_session)
 
@@ -465,9 +509,28 @@ def test_search_html_hubs_only_still_gets_a_heading(
 
     assert response.status_code == 200
     page = response.text
-    assert "1 result" in page
-    assert ">Hubs<" in page
+    assert "Search Results (1)" in page
+    assert '<details class="bc-result">' in page
+    title_link = f'<a class="bc-result-title" href="{test_hub_uri}">'
+    assert page.index(title_link) < page.index('<details class="bc-result">')
+    assert f'<summary aria-label="Preview for {test_hub_title}">' in page
+    assert "View record" not in page
     assert f'href="{test_work_bluecore_uri}"' not in page
+
+    expand_link = re.search(
+        r'<a href="([^"]+)" data-expand-results>Expand all</a>', page
+    )
+    assert expand_link
+    expanded = client.get(unescape(expand_link[1])).text
+    assert '<details class="bc-result" open>' in expanded
+    assert "Search Results (1)" in expanded
+
+    collapse_link = re.search(
+        r'<a href="([^"]+)" data-collapse-results>Collapse all</a>', expanded
+    )
+    assert collapse_link
+    collapsed = client.get(unescape(collapse_link[1])).text
+    assert '<details class="bc-result">' in collapsed
 
 
 def test_search_keyword_and_phrase(client: TestClient, db_session: Session):
